@@ -128,7 +128,7 @@ function App() {
       if (localStorage.getItem(key)) show();
       setTimeout(async () => {
         if (n !== version) return;
-        const { data, error } = await db.rpc("planner_owner");
+        const { data, error } = await db.rpc("planner_owner").retry(false);
         if (n !== version) return;
         if (error) {
           if (active !== uid) {

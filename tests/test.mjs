@@ -120,6 +120,12 @@ try {
   await shot("small");
   await fit(1380, 960);
   await shot("little-things-desktop");
+  await page.locator(".grip").first().dragTo(page.locator(".task").nth(1));
+  await wait(120);
+  assert.equal(await page.locator(".task").first().innerText(), tasks[1]);
+  await page.locator(".grip").first().dragTo(page.locator(".task").nth(1));
+  await wait(120);
+  assert.equal(await page.locator(".task").first().innerText(), tasks[0]);
   await click(tasks[1]);
   await page.getByLabel("Edit title").fill("Pick up paper");
   await page.keyboard.press("Enter");
@@ -188,6 +194,43 @@ try {
   await btn("An offline thought").waitFor();
   await page.context().setOffline(false);
   outage = false;
+  await fit(390, 844);
+  await page.getByLabel("New task").tap();
+  await page.locator(".picks").getByText("Tomorrow").tap();
+  await page.getByLabel("New task").fill("Post a letter");
+  await btn("Add task").tap();
+  await wait(350);
+  await page.locator(".sync").waitFor({ state: "hidden", timeout: 16000 });
+  assert(
+    Object.values(rows).some(
+      (t) => t.title === "Post a letter" && t.plan === "2027-02-17",
+    ),
+  );
+  await page.keyboard.press("Escape");
+  await btn("An offline thought").scrollIntoViewIfNeeded();
+  const box = await btn("An offline thought").boundingBox();
+  const cdp = await page.context().newCDPSession(page);
+  for (let [type, x] of [
+    ["touchStart", 220],
+    ["touchMove", 170],
+    ["touchMove", 110],
+    ["touchEnd", 0],
+  ]) {
+    await cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: x ? [{ x, y: box.y + 10 }] : [],
+    });
+    await wait(65);
+  }
+  await wait(230);
+  await page.locator(".sync").waitFor({ state: "hidden", timeout: 16000 });
+  assert(
+    Object.values(rows).some(
+      (t) => t.title === "An offline thought" && t.deleted,
+    ),
+  );
+  await click("Undo");
+  await btn("An offline thought").waitFor();
   assert.equal(errors.length, 0);
   console.log("Planner interaction checks passed");
 } finally {

@@ -62,7 +62,8 @@ export function storeFor(uid) {
           .from("planner_items")
           .select("id,body")
           .order("id")
-          .range(n, n + 499);
+          .range(n, n + 499)
+          .retry(false);
         if (error) throw error;
         for (let r of data) map[r.id] = r.body;
         if (data.length < 500) break;

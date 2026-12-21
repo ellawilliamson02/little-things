@@ -9,11 +9,11 @@ grant execute on function public.invited_email(uuid) to service_role;
 create function planner_private.bind_account() returns trigger language plpgsql security definer set search_path='' as $$
 begin
  update planner_private.invite set owner_id=new.id,code=null
- where lower(new.email)=email and owner_id is null and new.raw_app_meta_data->>'little_things_owner'='true';
+ where lower(new.email)=email and owner_id is null and exists (select 1 from auth.users u where u.id=new.id and u.raw_app_meta_data->>'little_things_owner'='true' and u.email_confirmed_at is not null);
  if not found then raise exception 'Private registration'; end if;
  return new;
 end $$;
-create trigger planner_account after insert on auth.users for each row execute function planner_private.bind_account();
+create constraint trigger planner_account after insert on auth.users deferrable initially deferred for each row execute function planner_private.bind_account();
 create function public.planner_owner() returns boolean language sql security definer stable set search_path='' as $$
  select exists(select 1 from planner_private.invite i join auth.users u on u.id=i.owner_id where u.id=auth.uid() and u.email_confirmed_at is not null and lower(u.email)=i.email and u.deleted_at is null)
 $$;

@@ -131,6 +131,10 @@ function Row({
             if (e.pointerType === "touch" && drag.current)
               e.currentTarget.closest(".row").style.opacity = ".5";
           }}
+          onPointerCancel={(e) => {
+            drag.current = null;
+            e.currentTarget.closest(".row").style.opacity = "";
+          }}
           onPointerUp={(e) => {
             if (e.pointerType === "touch") {
               e.currentTarget.closest(".row").style.opacity = "";
@@ -374,7 +378,31 @@ export default function Planner({ store, logout }) {
     }
   }
   function toggle(t) {
-    commit(finish(t, today, map), t.done ? "Reopened" : "Completed");
+    const row = document.querySelector(
+      '[data-row="' + CSS.escape(t.id) + '"] .row',
+    );
+    if (!commit(finish(t, today, map), t.done ? "Reopened" : "Completed"))
+      return;
+    if (
+      t.done ||
+      !row ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    const ghost = row.cloneNode(true),
+      rect = row.getBoundingClientRect();
+    ghost.inert = true;
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.classList.add("celebrate");
+    Object.assign(ghost.style, {
+      top: rect.top + "px",
+      left: rect.left + "px",
+      width: rect.width + "px",
+      height: rect.height + "px",
+      transform: "none",
+    });
+    document.querySelector(".app").appendChild(ghost);
+    setTimeout(() => ghost.remove(), 310);
   }
   function trash(t) {
     commit({ [t.id]: { deleted: true } }, "Moved to trash");
@@ -428,7 +456,11 @@ export default function Planner({ store, logout }) {
   }
   function startDrop(t, arr) {
     if (t && drag.current)
-      reorder(arr, arr.indexOf(drag.current), arr.indexOf(t));
+      reorder(
+        arr,
+        arr.findIndex((a) => a.id === drag.current.id),
+        arr.findIndex((a) => a.id === t.id),
+      );
     drag.current = null;
   }
   const week = first(day, p.monday),
@@ -712,7 +744,10 @@ export default function Planner({ store, logout }) {
               if (e.target.closest("button") && writing) e.preventDefault();
             }}
             onBlur={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget)) W(false);
+              if (!e.currentTarget.contains(e.relatedTarget)) {
+                W(false);
+                if (!entry.trim()) H("");
+              }
             }}
           >
             {writing && (
