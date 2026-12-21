@@ -1,0 +1,1 @@
+{"id":"/","name":"Little Things","short_name":"Little Things","start_url":"/","display":"standalone","background_color":"#fff9ed","theme_color":"#fff9ed","icons":[{"src":"/icon-192.png","type":"image/png","sizes":"192x192"},{"src":"/icon-512.png","type":"image/png","sizes":"512x512","purpose":"any maskable"}],"shortcuts":[{"name":"Add a task","url":"/?add=1"}]}
