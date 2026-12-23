@@ -12,3 +12,6 @@ Import this repository as a new Vite app on Vercel. Build command npm run build,
 
 ## Data
 Task and preference changes are journaled per account on the device. Each server batch is applied atomically once, merging JSON fields. The last synchronized change to the same field wins. Subtask and category lists are single fields. Refresh occurs at focus, reconnect and on a 25-second interval. Offline use requires a prior sign-in and cached app on a trusted device. Avoid clearing website data while pending. Sign-out clears the local copy. Export includes trash. Dates use local calendar days. Recurrence creates the next outstanding occurrence on completion and skips elapsed intervals. Swiping right toggles completion, left moves to Trash. Use N to capture, / to find, Enter to edit a focused title, and Space to complete it.
+
+## Private Studio
+See [the Studio contract](STUDIO.md) for the one-time database migration, ingestion format and access model. Check migration history before applying SQL. The Studio button appears for enrolled planner owners after sign-in. Reopen the app after a membership change. Analytics are fetched on demand and excluded from offline planner storage. Never commit data exports, login files or keys.
