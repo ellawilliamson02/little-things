@@ -1,0 +1,491 @@
+main.social {
+  padding: 32px clamp(22px, 3.2vw, 64px) 70px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.social h1 {
+  font: italic 550 44px Type;
+  letter-spacing: -0.06em;
+}
+.social h1 span {
+  color: var(--accent);
+  font: 26px Text;
+  vertical-align: top;
+}
+.social h2 {
+  font-size: 28px;
+  margin: 28px 0 6px;
+}
+.social h3 {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 22px;
+}
+.social h3 svg {
+  color: var(--accent);
+  width: 21px;
+}
+.s-head,
+.s-tools,
+.s-tabs,
+.seg {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.s-head {
+  justify-content: space-between;
+}
+.social button,
+.social a {
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 14px;
+  min-height: 34px;
+}
+.social a:not(.inklink) {
+  text-decoration: none;
+}
+.social button:hover,
+.social a:hover {
+  text-decoration: underline;
+}
+.social small,
+.social .note,
+.coverage,
+.social details p,
+.prior {
+  font: 400 13px/1.45 Text;
+  color: var(--muted);
+}
+.social .note {
+  margin: 9px 0 14px;
+}
+.s-tabs {
+  gap: clamp(12px, 2vw, 28px);
+  border-bottom: 1px solid var(--line);
+  margin-top: 9px;
+}
+.s-tabs a:not(.inklink) {
+  padding: 9px 0 11px;
+  color: var(--muted);
+  border-bottom: 3px solid transparent;
+}
+.s-tabs a[aria-current]:not(.inklink) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.s-tools {
+  margin: 18px 0;
+}
+.seg {
+  border-radius: 25px;
+  background: var(--wash);
+  gap: 2px;
+  padding: 3px;
+}
+.seg button,
+.social .primary,
+.social .pill {
+  border-radius: 24px;
+  padding: 6px 15px;
+  color: var(--ink);
+}
+.seg button[aria-pressed="true"],
+.social .primary {
+  background: var(--accent);
+  color: white;
+}
+.social .pill {
+  border: 1px solid var(--line);
+}
+.social select,
+.social .dates input[type="date"] {
+  font-size: 14px;
+  padding: 6px 10px;
+  width: auto;
+  min-height: 38px;
+}
+.social .dates {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.split,
+.recent {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: 16px;
+}
+.paper,
+.daycard {
+  border: 1px solid var(--line);
+  padding: 18px 21px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--paper), white 34%);
+  min-width: 0;
+}
+.followers {
+  font: 520 34px Type;
+  letter-spacing: -0.05em;
+  margin: 10px 0 0;
+}
+.followers small {
+  letter-spacing: 0;
+}
+.trace {
+  display: block;
+  width: 100%;
+  max-width: 510px;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px 8px;
+  border-block: 1px solid var(--line);
+  padding: 13px 0;
+  margin: 14px 0 10px;
+}
+.stats b,
+.quick b,
+.social .entrylink strong,
+.idea strong,
+.published small {
+  display: block;
+}
+.stats b {
+  font: 550 22px Type;
+  letter-spacing: -0.04em;
+}
+.social summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 7px 0 0;
+}
+.social details p,
+.lower p {
+  margin: 8px 0;
+}
+.stand,
+.entrylink,
+.fullpost,
+.published {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.social .stand,
+.social .entrylink,
+.social .published {
+  color: var(--ink);
+  font-weight: 400;
+}
+.stand h3,
+.fullpost h3 {
+  margin: 6px 0 9px;
+  white-space: pre-line;
+}
+.thumb {
+  width: 80px;
+  height: 99px;
+  object-fit: cover;
+  border-radius: 9px;
+  flex-shrink: 0;
+  background: var(--wash);
+}
+.stand {
+  padding: 12px;
+}
+.stand h3 {
+  font-size: 20px;
+}
+.lower {
+  margin-top: 16px;
+  font-size: 14px;
+}
+.lower p,
+.lower .s-head span {
+  color: var(--muted);
+}
+.lower .s-head:not(:first-child) {
+  border-top: 1px dashed var(--line);
+  padding-top: 6px;
+}
+.distribution {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 14px;
+  gap: 9px;
+  align-items: center;
+  margin-top: 12px;
+}
+.distribution i,
+.distribution em {
+  height: 9px;
+  border-radius: 9px;
+  background: var(--wash);
+  display: block;
+}
+.distribution em {
+  background: var(--accent);
+}
+.insight {
+  border-left: 3px solid var(--pink);
+  padding: 4px 14px;
+  margin: 14px 0;
+  max-width: 80ch;
+}
+.coverage {
+  margin-top: 32px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.entry {
+  display: grid;
+  grid-template-columns: minmax(270px, 2fr) 3fr 25px;
+  gap: 18px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 16px 0;
+}
+.entrylink strong {
+  margin: 4px 0;
+  font-size: 16px;
+}
+.quick {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(66px, 1fr));
+  gap: 8px;
+}
+.quick b {
+  font-weight: 600;
+}
+.fullpost {
+  margin: 16px 0;
+}
+.fullpost .thumb {
+  width: 115px;
+  height: 150px;
+}
+.detail {
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+}
+.recent {
+  margin: 16px 0;
+  grid-template-columns: repeat(3, 1fr);
+}
+.published .thumb {
+  width: 46px;
+  height: 60px;
+}
+.social .published {
+  font-size: 13px;
+  gap: 9px;
+  padding: 7px 0;
+}
+.fortnight {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  align-items: start;
+}
+.daycard {
+  padding: 10px;
+  font-size: 13px;
+  border-radius: 11px;
+  min-height: 100%;
+  position: relative;
+}
+.now {
+  border-color: var(--accent);
+}
+.daycard > .s-head {
+  gap: 2px;
+}
+.daycard > .s-head button {
+  min-width: 20px;
+  font-size: 18px;
+  min-height: 28px;
+}
+.daycard .published {
+  flex-wrap: wrap;
+}
+.idea {
+  margin-top: 8px;
+  border-radius: 9px;
+  background: var(--wash);
+  padding: 10px;
+}
+.idea summary {
+  list-style: none;
+  padding: 0;
+  color: var(--ink);
+}
+.idea strong {
+  font: 550 17px/1.15 Type;
+  margin: 6px 0;
+  letter-spacing: -0.02em;
+}
+.idea small {
+  display: block;
+  font-size: 12px;
+  text-transform: capitalize;
+}
+.daycard:has(.idea[open]) {
+  grid-column: span 3;
+}
+.idea[open] {
+  padding: 15px;
+}
+.idea p b {
+  display: block;
+  color: var(--ink);
+}
+.editor {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.editor .wide,
+.editor h3 {
+  grid-column: 1/-1;
+}
+.editor label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.editor select {
+  width: 100%;
+  min-height: 44px;
+}
+@media (max-width: 1200px) {
+  .fortnight {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .entry {
+    grid-template-columns: 1fr 26px;
+  }
+  .quick {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+}
+@media (max-width: 720px) {
+  main.social {
+    padding: 15px 15px 55px;
+  }
+  .social h1 {
+    font-size: 36px;
+  }
+  .s-tabs {
+    gap: 15px;
+  }
+  .s-tabs a:not(.inklink) {
+    font-size: 13px;
+  }
+  .social .s-tools {
+    gap: 7px;
+    margin: 13px 0;
+  }
+  .seg button {
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+  .social .s-tools select {
+    max-width: 100%;
+    padding: 6px;
+    font-size: 13px;
+  }
+  .paper {
+    padding: 14px;
+  }
+  .social .s-head h3 {
+    font-size: 20px;
+  }
+  .fortnight,
+  .editor {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .daycard:has(.idea[open]) {
+    grid-column: 1/-1;
+  }
+  .recent {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .social .entry {
+    gap: 8px;
+  }
+  .quick {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .fullpost {
+    flex-wrap: wrap;
+  }
+  .stats {
+    gap: 12px 4px;
+  }
+  .stats small {
+    font-size: 12px;
+  }
+  .social .dates input[type="date"] {
+    width: 46%;
+  }
+  .editor label {
+    grid-column: 1/-1;
+  }
+}
+
+.social .sync-note {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 10px 0 14px;
+}
+.social h1 svg {
+  vertical-align: top;
+  margin: 4px 0 0 -5px;
+  transform: rotate(-15deg);
+}
+.viewline {
+  margin-bottom: 8px;
+}
+.viewline svg {
+  width: 100%;
+  display: block;
+}
+.social .entry .quick small {
+  font-size: 12px;
+}
+@media (min-width: 1201px) {
+  .social .quick {
+    grid-template-columns: repeat(7, 1fr);
+  }
+  .social .entry {
+    gap: 12px;
+  }
+  .social .entry .thumb {
+    width: 68px;
+    height: 85px;
+  }
+  .social .quick > div:nth-last-child(8) {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .social .daycard {
+    padding: 8px;
+  }
+  .social .idea {
+    padding: 7px;
+  }
+  .social .idea[open] {
+    padding: 14px;
+  }
+}

@@ -1,4 +1,6 @@
-import Studio from "./Studio";
+import Social from "./Social.jsx";
+import { db } from "./sync";
+import { ChartNoAxesCombined } from "lucide-react";
 import React, { useState as state, useRef, useEffect } from "react";
 import {
   Search,
@@ -257,6 +259,28 @@ function Row({
   );
 }
 export default function Planner({ store, logout }) {
+  const [route, routeTo] = state(location.hash),
+    [member, allow] = state(null);
+  const social = /^#\/social(?:\/|$)/.test(route);
+  useEffect(() => {
+    let live = true;
+    const update = () => {
+      routeTo(location.hash);
+      N(false);
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", update);
+    db.from("studio_members")
+      .select("user_id")
+      .limit(1)
+      .then(({ data }) => {
+        if (live) allow(!!data?.length);
+      });
+    return () => {
+      live = false;
+      window.removeEventListener("hashchange", update);
+    };
+  }, [store]);
   const [snapshot, S] = state({
       map: store.get().map,
       count: store.get().queue.length,
@@ -284,6 +308,7 @@ export default function Planner({ store, logout }) {
     const tick = () => T(dateKey()),
       i = setInterval(tick, 10000);
     const onKey = (e) => {
+      if (location.hash.startsWith("#/social")) return;
       if (
         e.target.closest("input,textarea,select,dialog") ||
         e.ctrlKey ||
@@ -320,7 +345,7 @@ export default function Planner({ store, logout }) {
     window.addEventListener("keydown", onKey);
     window.addEventListener("focus", tick);
     document.addEventListener("visibilitychange", tick);
-    if (location.search.includes("add=1")) input.current.focus();
+    if (location.search.includes("add=1")) input.current?.focus();
     return () => {
       clearInterval(i);
       window.removeEventListener("keydown", onKey);
@@ -428,6 +453,10 @@ export default function Planner({ store, logout }) {
     P(null);
   }
   function navigate(k) {
+    if (social) {
+      history.pushState(null, "", location.pathname + location.search);
+      routeTo("");
+    }
     F(k);
     Q("");
     N(false);
@@ -585,7 +614,7 @@ export default function Planner({ store, logout }) {
   const nav = (k, icon, name) => (
     <button
       key={k}
-      className={filter === k ? "active" : ""}
+      className={!social && filter === k ? "active" : ""}
       onClick={() => (k === "Search" ? lookup() : navigate(k))}
     >
       {icon}
@@ -613,7 +642,19 @@ export default function Planner({ store, logout }) {
           {nav("Someday", <Cloud />)}
           {nav("Starred", <Star />)}
           {nav("Completed", <Check />)}
-          <Studio closeMenu={() => N(false)} />
+          {member && (
+            <button
+              className={social ? "active" : ""}
+              aria-current={social ? "page" : undefined}
+              onClick={() => {
+                N(false);
+                location.hash = "/social";
+              }}
+            >
+              <ChartNoAxesCombined />
+              Social
+            </button>
+          )}
           <h4>My lists</h4>
           {p.categories.map((c) =>
             nav(c.id, <i style={{ background: c.color }} />, c.name),
@@ -632,166 +673,178 @@ export default function Planner({ store, logout }) {
           </div>
         </nav>
       </aside>
-      <main>
-        <div className="page">
-          <div className="lineTop">
-            <span>{p.name}’s planner</span>
-            <button aria-label="Find tasks" onClick={lookup}>
-              <Search size={18} /> Search <kbd>/</kbd>
-            </button>
-          </div>
-          <div className="date">
-            <div>
-              <h1>{filter ? label : fmt(day, { weekday: "long" })}</h1>
-              <div className="month">
-                {fmt(day, { month: "long", day: "numeric", year: "numeric" })}
-                {(filter || selected) && (
-                  <button onClick={() => navigate("")}>Today ↗</button>
-                )}
+      {social ? (
+        member ? (
+          <Social route={route} />
+        ) : (
+          <main>
+            {member === null
+              ? "Checking access…"
+              : "Social requires a verified membership. Reconnect and refresh if you are offline."}
+          </main>
+        )
+      ) : (
+        <main>
+          <div className="page">
+            <div className="lineTop">
+              <span>{p.name}’s planner</span>
+              <button aria-label="Find tasks" onClick={lookup}>
+                <Search size={18} /> Search <kbd>/</kbd>
+              </button>
+            </div>
+            <div className="date">
+              <div>
+                <h1>{filter ? label : fmt(day, { weekday: "long" })}</h1>
+                <div className="month">
+                  {fmt(day, { month: "long", day: "numeric", year: "numeric" })}
+                  {(filter || selected) && (
+                    <button onClick={() => navigate("")}>Today ↗</button>
+                  )}
+                </div>
               </div>
+              {p.art && <Cup />}
             </div>
-            {p.art && <Cup />}
-          </div>
-          {!filter && (
-            <div className="week">
-              <button
-                aria-label="Previous week"
-                onClick={() => pick(shift(day, -7))}
-              >
-                <ChevronLeft />
-              </button>
-              {Array.from({ length: 7 }, (_, i) => {
-                const d = shift(week, i);
-                return (
-                  <button
-                    key={d}
-                    aria-label={fmt(d)}
-                    aria-pressed={day === d}
-                    className={d === today ? "now" : ""}
-                    onClick={() => pick(d)}
-                  >
-                    <small>{fmt(d, { weekday: "short" })}</small>
-                    <strong>{+d.slice(-2)}</strong>
-                    {live.some((t) => t.plan === d && !t.done) && <i />}
-                  </button>
-                );
-              })}
-              <button
-                aria-label="Next week"
-                onClick={() => pick(shift(day, 7))}
-              >
-                <ChevronRight />
-              </button>
-            </div>
-          )}
-          {filter === "Search" && (
-            <input
-              ref={search}
-              type="search"
-              placeholder="Search tasks, notes and steps"
-              value={query}
-              onChange={(e) => Q(e.target.value)}
-            />
-          )}
-          {(problem || count > 0) && (
-            <button className="sync" onClick={store.sync}>
-              {problem || "Saving…"}
-              {count ? " · " + count + " pending" : ""}
-            </button>
-          )}
-          {filter ? (
-            <div className="results">
-              {!result.length && <p>Nothing here yet.</p>}
-              {filter === "Trash"
-                ? result.map((t) => (
-                    <div className="flex" key={t.id}>
-                      <span>{t.title}</span>
-                      <button
-                        onClick={() =>
-                          commit({ [t.id]: { deleted: false } }, "Restored")
-                        }
-                      >
-                        Restore
-                      </button>
-                    </div>
-                  ))
-                : (filter === "Completed"
-                    ? result.sort((a, b) => b.done.localeCompare(a.done))
-                    : result
-                  ).map(showRow)}
-            </div>
-          ) : (
-            ["day", "Earlier plans", ...horizons.slice(1)].map((k) =>
-              list(k, group(k)),
-            )
-          )}
-        </div>
-        <div className={"dock " + (writing ? "writing" : "")}>
-          {toast && (
-            <div role="status">
-              {toast.msg}
-              <button
-                onClick={() => {
-                  if (store.update(toast.undo)) Z(null);
-                }}
-              >
-                <Undo2 size={16} />
-                Undo
-              </button>
-            </div>
-          )}
-          <form
-            onSubmit={add}
-            onPointerDown={(e) => {
-              if (e.target.closest("button") && writing) e.preventDefault();
-            }}
-            onBlur={(e) => {
-              if (!e.currentTarget.contains(e.relatedTarget)) {
-                W(false);
-                if (!entry.trim()) H("");
-              }
-            }}
-          >
-            {writing && (
-              <Picks
-                value={destination}
-                today={today}
-                onChange={(d) => {
-                  input.current.focus();
-                  H(d || "someday");
-                }}
+            {!filter && (
+              <div className="week">
+                <button
+                  aria-label="Previous week"
+                  onClick={() => pick(shift(day, -7))}
+                >
+                  <ChevronLeft />
+                </button>
+                {Array.from({ length: 7 }, (_, i) => {
+                  const d = shift(week, i);
+                  return (
+                    <button
+                      key={d}
+                      aria-label={fmt(d)}
+                      aria-pressed={day === d}
+                      className={d === today ? "now" : ""}
+                      onClick={() => pick(d)}
+                    >
+                      <small>{fmt(d, { weekday: "short" })}</small>
+                      <strong>{+d.slice(-2)}</strong>
+                      {live.some((t) => t.plan === d && !t.done) && <i />}
+                    </button>
+                  );
+                })}
+                <button
+                  aria-label="Next week"
+                  onClick={() => pick(shift(day, 7))}
+                >
+                  <ChevronRight />
+                </button>
+              </div>
+            )}
+            {filter === "Search" && (
+              <input
+                ref={search}
+                type="search"
+                placeholder="Search tasks, notes and steps"
+                value={query}
+                onChange={(e) => Q(e.target.value)}
               />
             )}
-            <div className="bar">
-              <Plus />
-              <input
-                ref={input}
-                aria-label="New task"
-                placeholder="Add a little thing…"
-                enterKeyHint="done"
-                value={entry}
-                onFocus={() => {
-                  W(true);
-                  if (!target && filter === "Someday") H("someday");
-                  if (!target && filter === "This week") H("week");
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") input.current.blur();
-                }}
-                onChange={(e) => A(e.target.value)}
-              />
-              {!writing && <kbd>N</kbd>}
-              <button
-                aria-label="Add task"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => input.current.focus()}
-              >
-                <ArrowRight />
+            {(problem || count > 0) && (
+              <button className="sync" onClick={store.sync}>
+                {problem || "Saving…"}
+                {count ? " · " + count + " pending" : ""}
               </button>
-            </div>
-          </form>
-        </div>
-      </main>
+            )}
+            {filter ? (
+              <div className="results">
+                {!result.length && <p>Nothing here yet.</p>}
+                {filter === "Trash"
+                  ? result.map((t) => (
+                      <div className="flex" key={t.id}>
+                        <span>{t.title}</span>
+                        <button
+                          onClick={() =>
+                            commit({ [t.id]: { deleted: false } }, "Restored")
+                          }
+                        >
+                          Restore
+                        </button>
+                      </div>
+                    ))
+                  : (filter === "Completed"
+                      ? result.sort((a, b) => b.done.localeCompare(a.done))
+                      : result
+                    ).map(showRow)}
+              </div>
+            ) : (
+              ["day", "Earlier plans", ...horizons.slice(1)].map((k) =>
+                list(k, group(k)),
+              )
+            )}
+          </div>
+          <div className={"dock " + (writing ? "writing" : "")}>
+            {toast && (
+              <div role="status">
+                {toast.msg}
+                <button
+                  onClick={() => {
+                    if (store.update(toast.undo)) Z(null);
+                  }}
+                >
+                  <Undo2 size={16} />
+                  Undo
+                </button>
+              </div>
+            )}
+            <form
+              onSubmit={add}
+              onPointerDown={(e) => {
+                if (e.target.closest("button") && writing) e.preventDefault();
+              }}
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) {
+                  W(false);
+                  if (!entry.trim()) H("");
+                }
+              }}
+            >
+              {writing && (
+                <Picks
+                  value={destination}
+                  today={today}
+                  onChange={(d) => {
+                    input.current.focus();
+                    H(d || "someday");
+                  }}
+                />
+              )}
+              <div className="bar">
+                <Plus />
+                <input
+                  ref={input}
+                  aria-label="New task"
+                  placeholder="Add a little thing…"
+                  enterKeyHint="done"
+                  value={entry}
+                  onFocus={() => {
+                    W(true);
+                    if (!target && filter === "Someday") H("someday");
+                    if (!target && filter === "This week") H("week");
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") input.current.blur();
+                  }}
+                  onChange={(e) => A(e.target.value)}
+                />
+                {!writing && <kbd>N</kbd>}
+                <button
+                  aria-label="Add task"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => input.current.focus()}
+                >
+                  <ArrowRight />
+                </button>
+              </div>
+            </form>
+          </div>
+        </main>
+      )}
       {panel?.settings && (
         <Preferences
           {...{ p, map, logout }}
