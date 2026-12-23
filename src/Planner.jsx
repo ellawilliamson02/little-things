@@ -1,3 +1,4 @@
+import Studio from "./Studio";
 import React, { useState as state, useRef, useEffect } from "react";
 import {
   Search,
@@ -612,6 +613,7 @@ export default function Planner({ store, logout }) {
           {nav("Someday", <Cloud />)}
           {nav("Starred", <Star />)}
           {nav("Completed", <Check />)}
+          <Studio closeMenu={() => N(false)} />
           <h4>My lists</h4>
           {p.categories.map((c) =>
             nav(c.id, <i style={{ background: c.color }} />, c.name),
