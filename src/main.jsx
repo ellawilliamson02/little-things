@@ -1,3 +1,4 @@
+import ConnectSocial from "./ConnectSocial";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { db, storeFor } from "./sync";
@@ -158,6 +159,8 @@ function App() {
         <Brand />
       </div>
     );
+  if (store && location.hash.startsWith("#/connect-social?"))
+    return <ConnectSocial />;
   return store ? (
     <Planner
       store={store}
