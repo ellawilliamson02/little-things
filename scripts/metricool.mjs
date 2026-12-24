@@ -1,11 +1,11 @@
 // Each input record is keyed by the Metricool field IDs in its response header.
 export const fields = {
   IGPO: "01 03 04 05 06 07 08 13 14 15 27 28 29",
-  IGRE: "01 03 04 05 06 07 10 11 12 21 23 24 25 26",
+  IGRE: "01 03 04 05 06 07 10 11 12 21 23 24 25 26 27 28 30",
   IGST: "01 03 04 05 06 07 09 10 11",
   TKPO: "01 03 04 05 06 07 08 09 10 11 13 14 15 16 17 18 19 20 21 22 23",
   IGEV: "01 05 06 37 43 44",
-  TKEV: "01 02 07 09 11 12 16 17",
+  TKEV: "01 02 07 09 11 12 16 17 08 13 14 15",
 };
 const day = (x) => x.replace(/^(....)(..)(..)$/, "$1-$2-$3");
 const num = (x) => (x == null || x === "" || !Number.isFinite(+x) ? null : +x);
@@ -18,18 +18,38 @@ export function normalize(k, row, observedDay) {
       views = n(tik ? 12 : 5),
       reach = n(tik ? 11 : 6);
     // Combined evolution responses sometimes add an all-zero boundary row.
-    if (followers === 0 && views === 0 && reach === 0) return null;
+    if (
+      followers === 0 &&
+      views === 0 &&
+      reach === 0 &&
+      !n(tik ? 1 : 37) &&
+      !n(tik ? 16 : 43) &&
+      !n(tik ? 17 : 44)
+    )
+      return null;
     return {
       kind: "account",
       entity: "9167084",
       day: day(row.evdate),
       followers: followers || null,
+      likes: tik ? n(13) : null,
+      comments: tik ? n(14) : null,
+      shares: tik ? n(15) : null,
       views,
       reach: tik && !reach ? null : reach,
       visits: tik ? n(9) : null,
       gained: n(tik ? 16 : 43),
       lost: n(tik ? 17 : 44),
-      social: { publishedCount: n(tik ? 1 : 37) },
+      social: {
+        connector: k,
+        fields: fields[k],
+        otherViews: tik ? n(2) : null,
+        netRaw: tik ? n(8) : null,
+        accountLikes: tik ? n(13) : null,
+        accountComments: tik ? n(14) : null,
+        accountShares: tik ? n(15) : null,
+        publishedCount: n(tik ? 1 : 37),
+      },
     };
   }
   const reel = k === "IGRE",
@@ -80,8 +100,14 @@ export function normalize(k, row, observedDay) {
     follows: feed ? n(29) : null,
     social: {
       connector: k,
+      fields: fields[k],
+      rawSaves: tik ? n(23) : null,
       caption: get(tik ? 5 : 3),
       rawReach: reach,
+      duration: tik ? n(6) : reel ? n(26) : null,
+      retentionRaw: reel ? n(27) : null,
+      viewRateRaw: reel ? n(28) : null,
+      skipRateRaw: reel ? n(30) : null,
       watchTotal: tik ? n(14) : reel ? n(25) : null,
       watch: tik ? n(15) : reel ? n(24) : null,
       completionRaw: tik ? n(13) : null,

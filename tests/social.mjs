@@ -73,3 +73,48 @@ assert.equal(
   null,
 );
 console.log("Social calculations passed");
+
+import { learnFrom } from "../scripts/learning.mjs";
+const samples = [1, 2, 3, 4].map((n) => ({
+  source: "tiktok",
+  format: "Video",
+  entity: String(n),
+  kind: "post",
+  published: shift(published, n),
+  day: shift(published, n + 3),
+  url: "https://www.tiktok.com/@someone/video/" + n,
+  views: n === 4 ? 100 : 300,
+  likes: 20,
+  comments: 5,
+  shares: 2,
+  saves: null,
+}));
+const feedback = {
+  human: true,
+  revision: 2,
+  idea: "a",
+  reason: "Skipped",
+  body: { status: "skipped", skip: "Too much work" },
+};
+const learning = learnFrom(
+  {
+    observations: samples,
+    history: [feedback],
+    calendar: [
+      feedback,
+      {
+        idea: "b",
+        human: true,
+        revision: 1,
+        body: { publishedUrl: samples[3].url + "?abc" },
+      },
+    ],
+  },
+  published,
+);
+assert.equal(learning.simplify.length, 1);
+assert.equal(learning.matches[0].post, "tiktok/4");
+assert.equal(learning.outcomes.at(-1).testOpening, true);
+assert.equal(learning.outcomes.at(-1).saves, null);
+assert.equal(learning.outcomes[1].baseline, null);
+console.log("Learning and evidence checks passed");

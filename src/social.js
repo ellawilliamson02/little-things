@@ -12,7 +12,7 @@ export const fmt = (d) =>
   });
 export const number = (n) =>
   n == null ? "—" : n.toLocaleString("en-US", { maximumFractionDigits: 2 });
-export const platforms = { instagram: "Instagram", tiktok: "TikTok" };
+export const platforms = { tiktok: "TikTok", instagram: "Instagram" };
 export const purposes = [
   "Discovery and inspiration",
   "Creative taste",

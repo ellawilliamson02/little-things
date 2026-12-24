@@ -26,7 +26,8 @@ import {
   signed,
   id,
 } from "./social";
-import Calendar from "./SocialCalendar";
+import Ideas, { latestIdeas } from "./Ideas";
+import { total } from "./social";
 import "./social.css";
 export function Thumb({ post: p }) {
   return p.art ? (
@@ -72,11 +73,18 @@ async function pages(table, keys, social = false) {
   }
 }
 async function load() {
-  let [rows, sync, art, revisions] = await Promise.all([
+  let legacy = false;
+  let [rows, sync, art, revisions, notes] = await Promise.all([
     pages("studio_data", "day source kind entity", true),
     pages("studio_sync", "source", true),
     pages("social_art", "source entity"),
     pages("social_revisions", "revision idea"),
+    pages("social_notes", "revision topic subject").catch((error) => {
+      // Keep the existing board usable during a rolling schema upgrade.
+      if (!["PGRST205", "42P01"].includes(error.code)) throw error;
+      legacy = true;
+      return [];
+    }),
   ]);
   const images = new Map(art.map((a) => [id(a), a.webp]));
   return {
@@ -86,9 +94,21 @@ async function load() {
       reach:
         r.source === "tiktok" && r.reach === 0 && r.views > 0 ? null : r.reach,
       art: images.get(id(r)),
-      social: r.social || {},
+      social: {
+        ...r.social,
+        ...Object.fromEntries(
+          Object.entries(
+            notes.findLast((n) => n.topic === "analysis" && n.subject === id(r))
+              ?.body || {},
+          ).filter(
+            ([k, v]) => ["purpose", "secondary", "confidence"].includes(k) && v,
+          ),
+        ),
+      },
     })),
     sync,
+    legacy,
+    notes,
     revisions,
   };
 }
@@ -119,11 +139,16 @@ export default function Social({ route }) {
       live = false;
     };
   }, [refresh]);
-  const tab = route.split("/")[2] || "overview",
-    calendar = tab === "calendar",
+  const tab = ["posts", "insights"].includes(route.split("/")[2])
+      ? route.split("/")[2]
+      : "ideas",
+    isIdeas = tab === "ideas",
     platformList = Object.keys(platforms).filter(
       (k) => platform === "both" || k === platform,
     );
+  useEffect(() => {
+    if (!route.startsWith("#/social/ideas/")) window.scrollTo(0, 0);
+  }, [route]);
   const all = data?.rows.filter((r) => platformList.includes(r.source)) || [],
     posts = all.filter((r) => r.kind === "post"),
     inRange = (d) => d >= start && d <= end;
@@ -149,26 +174,26 @@ export default function Social({ route }) {
       </div>
       <div className="s-tabs">
         {[
-          ["overview", "Overview"],
+          ["ideas", "Ideas"],
+          ["insights", "Insights"],
           ["posts", "Posts"],
-          ["calendar", "Content Calendar"],
         ].map(([k, v]) => (
           <a
             key={k}
             aria-current={tab === k ? "page" : undefined}
-            href={"#/social" + (k === "overview" ? "" : "/" + k)}
+            href={"#/social" + (k === "ideas" ? "" : "/" + k)}
           >
             {v}
           </a>
         ))}
       </div>
-      {!selected.length && (
+      {!isIdeas && !selected.length && (
         <div className="s-tools">
           <div className="seg">
             {[
               ["both", "Both"],
-              ["instagram", "Instagram"],
               ["tiktok", "TikTok"],
+              ["instagram", "Instagram"],
             ].map(([k, n]) => (
               <button
                 key={k}
@@ -179,7 +204,7 @@ export default function Social({ route }) {
               </button>
             ))}
           </div>
-          {!calendar && (
+          {!isIdeas && (
             <>
               <select
                 aria-label="Date range"
@@ -193,7 +218,7 @@ export default function Social({ route }) {
                   }
                 }}
               >
-                {[7, 14, 30].map((x) => (
+                {[7, 14, 30, 90, 365].map((x) => (
                   <option key={x} value={x}>
                     Last {x} days
                   </option>
@@ -226,7 +251,7 @@ export default function Social({ route }) {
           )}
         </div>
       )}
-      {data && (
+      {data && !isIdeas && (
         <p className="sync-note">
           Metricool ·{" "}
           {platformList
@@ -250,9 +275,12 @@ export default function Social({ route }) {
       )}
       {data && (
         <>
-          {calendar ? (
-            <Calendar
-              posts={latest(posts)}
+          {isIdeas ? (
+            <Ideas
+              legacy={data.legacy}
+              notes={data.notes}
+              focus={route.split("/")[3]}
+              posts={latest(data.rows.filter((x) => x.kind === "post"))}
               platform={platform}
               revisions={data.revisions}
               reload={() => reload(refresh + 1)}
@@ -261,40 +289,56 @@ export default function Social({ route }) {
             <p>Choose a valid range ending today or earlier.</p>
           ) : tab === "posts" ? (
             selected.length ? (
-              <Detail history={selected} />
+              <>
+                <Detail history={selected} />
+                {!data.legacy && (
+                  <Context
+                    key={id(selected[0])}
+                    post={selected[0]}
+                    notes={data.notes}
+                    reload={() => reload(refresh + 1)}
+                  />
+                )}
+              </>
             ) : (
               <Library posts={recent} />
             )
           ) : (
-            <Overview {...{ platformList, all, recent, history, start, end }} />
+            <Overview
+              notes={data.notes}
+              revisions={data.revisions}
+              {...{ platformList, all, recent, history, start, end }}
+            />
           )}
-          <div className="coverage">
-            <b>Metricool · Last successful read from source</b>
-            {platformList.map((k) => {
-              let s = data.sync.find((x) => x.source === k),
-                a = all.filter((x) => x.source === k);
-              return (
-                <p key={k}>
-                  {platforms[k]} ·{" "}
-                  {s?.succeeded
-                    ? mark(s.succeeded) + " PT"
-                    : "No successful refresh"}{" "}
-                  {s?.issue && (
-                    <b>
-                      {" "}
-                      · {s.issue} on {mark(s.attempted)}
-                    </b>
-                  )}{" "}
-                  · {latest(a.filter((x) => x.kind === "post")).length} posts
-                  stored
-                </p>
-              );
-            })}
-            <small>
-              Pacific dates. Today may be partial. Reload reads saved data. A
-              dash means unavailable.
-            </small>
-          </div>
+          {!isIdeas && (
+            <div className="coverage">
+              <b>Metricool · Last successful read from source</b>
+              {platformList.map((k) => {
+                let s = data.sync.find((x) => x.source === k),
+                  a = all.filter((x) => x.source === k);
+                return (
+                  <p key={k}>
+                    {platforms[k]} ·{" "}
+                    {s?.succeeded
+                      ? mark(s.succeeded) + " PT"
+                      : "No successful refresh"}{" "}
+                    {s?.issue && (
+                      <b>
+                        {" "}
+                        · {s.issue} on {mark(s.attempted)}
+                      </b>
+                    )}{" "}
+                    · {latest(a.filter((x) => x.kind === "post")).length} posts
+                    stored
+                  </p>
+                );
+              })}
+              <small>
+                Pacific dates. Today may be partial. Reload reads saved data. A
+                dash means unavailable.
+              </small>
+            </div>
+          )}
         </>
       )}
     </main>
@@ -490,153 +534,234 @@ function Audience({ k, all, start, end }) {
     </section>
   );
 }
-function Overview({ platformList, all, recent, history, start, end }) {
-  const [at, setAge] = state(7);
-  const measured = checkpoint(history, at);
-  const best = platformList
-    .map(
-      (k) =>
-        recent
-          .filter((p) => p.source === k && p.views > 0)
-          .sort((a, b) => b.views - a.views)[0],
-    )
-    .filter(Boolean);
+function Overview({
+  platformList,
+  all,
+  history,
+  start,
+  end,
+  notes,
+  revisions,
+}) {
+  const days = diff(end, start) + 1;
+  const ideas = latestIdeas(revisions, notes).filter((x) =>
+    ["approved", "suggested"].includes(x.body.status),
+  );
   return (
     <>
-      <div className="split">
-        {platformList.map((k) => (
-          <Audience key={k} {...{ k, all, start, end }} />
-        ))}
-      </div>
-      <p className="note">
-        ¹ Median of reported days. TikTok reach covers videos published on those
-        dates. Counts reflect returned posts. Growth and views cover recorded
-        days only. Gaps prevent a full comparison.
-      </p>
-      <h2>Standout posts</h2>
-      <p className="note">
-        Most lifetime views per platform among posts published in range. Older
-        posts have had longer to accumulate views.
-      </p>
-      <div className="split">
-        {best.map((p) => (
-          <a key={id(p)} href={jump(p)} className="stand paper">
-            <Thumb post={p} />
-            <div>
-              <small>
-                {platforms[p.source]} · {p.format} · {fmt(p.published)}
-              </small>
-              <h3>{brief(p)}</h3>
-              <b>{num(p.views)} views</b> · {num(p.shares)} shares ·{" "}
-              {num(p.saves)} saves
-            </div>
-          </a>
-        ))}
-      </div>
-      {!best.length && <p>No posts with views in this period.</p>}
-      <div className="split lower">
-        <section className="paper">
-          <div className="s-head">
-            <h3>Format comparison</h3>
-            <select
-              aria-label="Age checkpoint"
-              value={at}
-              onChange={(e) => setAge(+e.target.value)}
-            >
-              {[1, 3, 7, 14].map((x) => (
-                <option key={x} value={x}>
-                  Day {x}
-                </option>
-              ))}
-            </select>
-          </div>
-          <p>
-            Median lifetime views ·{" "}
-            {at === 1 ? "exactly 1 day" : at + " ± 1 days"} after publication
-          </p>
-          {platformList.map((k) => (
-            <div key={k}>
-              <b>{platforms[k]}</b>
-              {[
-                ...new Set(
-                  recent.filter((x) => x.source === k).map((x) => x.format),
-                ),
-              ].map((f) => {
-                const g = measured.filter(
-                  (p) => p.source === k && p.format === f && p.views != null,
-                );
-                return (
-                  <p className="s-head" key={f}>
-                    {f}
-                    <span>
-                      {num(median(g.map((x) => x.views)))} · n={g.length}
-                    </span>
-                  </p>
-                );
-              })}
-            </div>
-          ))}
-          <small>
-            One nearest reading per post. Empty samples need future snapshots.
-          </small>
-        </section>
-        <section className="paper">
-          <h3>Content purpose</h3>
-          <p>AI interpretation · primary purpose only</p>
-          {purposes.concat("Unclassified").map((x) => {
-            let n = recent.filter(
-              (p) => (p.social.purpose || "Unclassified") === x,
-            ).length;
-            return (
-              <div className="distribution" key={x}>
-                <span>{x}</span>
-                <i>
-                  <em
-                    style={{ width: (100 * n) / (recent.length || 1) + "%" }}
-                  />
-                </i>
-                <b>{n}</b>
-              </div>
-            );
-          })}
-        </section>
-      </div>
-      <h2>What’s resonating</h2>
-      {!recent.length && (
-        <p>Choose a period with published posts to look for patterns.</p>
-      )}
       {platformList.map((k) => {
-        let a = recent.filter(
-            (p) => p.source === k && per(p.shares, p.views) != null,
-          ),
-          p = a.sort(
-            (x, y) => per(y.shares, y.views) - per(x.shares, x.views),
-          )[0];
+        const network = all.filter((x) => x.source === k);
+        const posts = latest(
+          history.filter((x) => x.source === k && x.format !== "Story"),
+        );
+        const accountRows = network.filter((x) => x.kind === "account");
+        const current = accountRows.filter(
+          (x) => x.day >= start && x.day <= end,
+        );
+        const follower = account(accountRows).followers;
+        const gains = total(current, "gained"),
+          previous = total(
+            accountRows.filter(
+              (x) => x.day >= shift(start, -days) && x.day < start,
+            ),
+            "gained",
+          );
+        const top = posts
+          .filter((p) => p.views != null)
+          .sort((a, b) => b.views - a.views)[0];
+        const findings = notes.filter(
+          (n, i) =>
+            n.topic === "insight" &&
+            i ===
+              notes.findLastIndex(
+                (x) => x.topic === n.topic && x.subject === n.subject,
+              ) &&
+            posts.some((p) => id(p) === n.subject) &&
+            ideas.some((i) => i.idea === n.body.idea),
+        );
+        const finding = findings
+          .sort((a, b) => Date.parse(a.changed) - Date.parse(b.changed))
+          .at(-1);
+        const idea = ideas.find((x) => x.idea === finding?.body.idea);
+        const formats = [...new Set(posts.map((x) => x.format))];
+        const cohorts = [7, 3, 1, 14].map((age) => ({
+          age,
+          rows: checkpoint(
+            history.filter((x) => x.source === k && x.format !== "Story"),
+            age,
+          ).filter((x) => x.views != null),
+        }));
+        const cohort = cohorts.find(
+          (c) =>
+            formats.filter(
+              (f) => c.rows.filter((p) => p.format === f).length >= 3,
+            ).length >= 2,
+        );
         return (
-          p && (
-            <p className="insight" key={k}>
-              <b>{platforms[k]} · </b>
-              <a href={jump(p)}>{brief(p)}</a> earned{" "}
-              {num(per(p.shares, p.views))} shares per 1,000 views
-              {a.length > 1
-                ? " against a median of " +
-                  num(median(a.map((x) => per(x.shares, x.views)))) +
-                  " across " +
-                  a.length +
-                  " posts"
-                : ". No comparison yet"}
-              .{" "}
-              {a.length > 1
-                ? "This is a sharing signal across mixed ages, not evidence of a format advantage."
-                : ""}
-            </p>
-          )
+          <section className="reading" key={k}>
+            <div className="s-head">
+              <h3>
+                {k === "tiktok" ? <Music2 /> : <Instagram />}
+                {platforms[k]}
+              </h3>
+              <small>
+                {num(follower?.followers)} followers{" "}
+                {follower && "· " + fmt(follower.day)}{" "}
+                {accountRows.filter((x) => x.followers != null).length === 1 &&
+                  "· Building history"}
+              </small>
+            </div>
+            {finding && (
+              <div className="prompt">
+                {finding.body.summary}{" "}
+                <a href={"#/social/ideas/" + idea.idea}>{idea.body.title} →</a>
+              </div>
+            )}
+            <div className="signals">
+              {["views", "likes", "comments", "saves", "gained"].map(
+                (key, i) => {
+                  const v = i === 4 ? gains : total(posts, key),
+                    size = i === 4 ? days : posts.length;
+                  return (
+                    <div key={key}>
+                      <small>
+                        {
+                          [
+                            "Views",
+                            "Likes",
+                            "Comments",
+                            "Saves",
+                            "New followers",
+                          ][i]
+                        }
+                      </small>
+                      <b>{num(v.value)}</b>
+                      <small>
+                        {v.count}/{size} {i === 4 ? "days" : "posts"}
+                        {v.count > 0 && v.count < size ? " · partial" : ""}
+                        {i === 4 &&
+                        end < today() &&
+                        v.count === days &&
+                        previous.count === days
+                          ? " · " + signed(v.value - previous.value)
+                          : ""}
+                      </small>
+                    </div>
+                  );
+                },
+              )}
+            </div>
+            <details>
+              <summary>ⓘ Lifetime post totals · Pacific dates</summary>
+              <p>
+                First four numbers cover recorded posts published in this
+                period, excluding Stories. Ages vary. New followers are account
+                gains on recorded days, compared with the preceding period only
+                when complete. Today may change. A dash means unavailable.
+              </p>
+            </details>
+            {top && (
+              <div className="entry">
+                <a className="entrylink" href={jump(top)}>
+                  <Thumb post={top} />
+                  <div>
+                    <small>Most views · {fmt(top.published)}</small>
+                    <strong>{brief(top)}</strong>
+                    <small>
+                      {num(top.views)} views · {num(top.likes)} likes ·{" "}
+                      {num(top.comments)} comments · {num(top.saves)} saves
+                    </small>
+                  </div>
+                </a>
+                <a href={top.url} target="_blank" rel="noreferrer">
+                  Original ↗
+                </a>
+              </div>
+            )}
+            {formats.length > 0 && (
+              <details>
+                <summary>Compare formats</summary>
+                <p>
+                  {cohort
+                    ? "Around day " + cohort.age
+                    : "Lifetime · mixed ages"}{" "}
+                  · median views
+                </p>
+                {formats.map((f) => {
+                  let a = (cohort?.rows || posts).filter(
+                    (x) => x.format === f && x.views != null,
+                  );
+                  return (
+                    <p key={f}>
+                      {f} · {num(median(a.map((x) => x.views)))} views (
+                      {a.length} posts)
+                    </p>
+                  );
+                })}
+                <p>
+                  {formats.length === 1 ? (
+                    "Only one format in this period. Widen the dates to compare."
+                  ) : idea ? (
+                    <>
+                      Try “{idea.body.title}” as a {formats[0].toLowerCase()}{" "}
+                      and a {formats[1].toLowerCase()} with the same first
+                      image. Compare saves at day seven.
+                    </>
+                  ) : (
+                    "Compare the same sketch as a still and a reveal before picking a format."
+                  )}
+                </p>
+              </details>
+            )}
+            <details>
+              <summary>Advanced analytics</summary>
+              <Audience {...{ k, all, start, end }} />
+            </details>
+          </section>
         );
       })}
-      <a className="inklink" href="#/social/calendar">
-        Explore creative ideas →
-      </a>
     </>
+  );
+}
+function Context({ post, notes, reload }) {
+  const subject = id(post),
+    last = (t) => notes.findLast((n) => n.subject === subject && n.topic === t);
+  const analysis = last("analysis")?.body,
+    prior = last("context");
+  const [error, set] = state("");
+  return (
+    <details>
+      <summary>Creative notes</summary>
+      {analysis && (
+        <p>
+          {analysis.summary} · Based on {analysis.inspected} ·{" "}
+          {analysis.confidence} confidence
+        </p>
+      )}
+      <form
+        key={prior?.revision}
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const { error } = await db.rpc("social_context_note", {
+            s: subject,
+            expected: prior?.revision || 0,
+            token: crypto.randomUUID(),
+            b: Object.fromEntries(new FormData(e.currentTarget)),
+          });
+          set(error ? "Reload to check for changes." : "Saved");
+          if (!error) reload();
+        }}
+      >
+        <textarea
+          name="summary"
+          required
+          aria-label="Context"
+          defaultValue={prior?.body.summary}
+          placeholder="Anything the cover misses?"
+        />
+        <button>Save context</button> {error}
+      </form>
+    </details>
   );
 }
 const metrics = {
@@ -654,6 +779,7 @@ const metrics = {
   "For You": (p) => p.social.forYou,
   "Shares / 1k views": (p) => per(p.shares, p.views),
   "Saves / 1k views": (p) => per(p.saves, p.views),
+  "Comments / 1k views": (p) => per(p.comments, p.views),
   "Likes / 1k views": (p) => per(p.likes, p.views),
   "Follows / 1k reached": (p) => per(p.follows, p.reach),
   "Interactions / 1k views": interactions,
@@ -670,11 +796,15 @@ function Library({ posts }) {
   const sorted = posts
     .filter((x) => format === "All formats" || x.format === format)
     .sort((a, b) =>
-      read(a) == null
-        ? 1
-        : read(b) == null
+      a.source !== b.source
+        ? a.source === "tiktok"
           ? -1
-          : (read(a) - read(b)) * (desc ? -1 : 1),
+          : 1
+        : read(a) == null
+          ? 1
+          : read(b) == null
+            ? -1
+            : (read(a) - read(b)) * (desc ? -1 : 1),
     );
   return (
     <>
@@ -718,7 +848,10 @@ function Library({ posts }) {
               </small>
               <strong>{title(p)}</strong>
               <small>
-                AI · {p.social.purpose || "Unclassified"}{" "}
+                AI ·{" "}
+                {[p.social.purpose, p.social.secondary]
+                  .filter(Boolean)
+                  .join(" + ") || "Unclassified"}{" "}
                 {p.social.confidence &&
                   " · " + p.social.confidence + " confidence"}
               </small>
@@ -775,8 +908,11 @@ function Detail({ history }) {
           </small>
           <h3>{p.social.caption || title(p)}</h3>
           <p>
-            AI interpretation · {p.social.purpose || "Unclassified"} ·{" "}
-            {p.social.confidence || "Unknown"} confidence
+            AI interpretation ·{" "}
+            {[p.social.purpose, p.social.secondary]
+              .filter(Boolean)
+              .join(" + ") || "Unclassified"}{" "}
+            · {p.social.confidence || "Unknown"} confidence
           </p>
           <a target="_blank" rel="noreferrer" href={p.url}>
             View original ↗

@@ -1,5 +1,6 @@
 // Server-side adapter. Register these functions only behind authenticated tool access.
-// Inject a pg-compatible client restricted to the three private functions.
+// Inject a pg-compatible client restricted to the private functions.
+import { learnFrom } from "./learning.mjs";
 import { fields, normalize } from "./metricool.mjs";
 const date = (x) =>
   new Date(x).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
@@ -11,8 +12,36 @@ export function socialTools(db) {
   return {
     async read_social({ since }) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(since)) throw Error("Require ISO date");
-      return query("select studio_private.social_context($1::date) as result", [
-        since,
+      const ctx = await query(
+        "select studio_private.social_context($1::date) as result",
+        [since],
+      );
+      for (const k of ["history", "observations", "calendar", "notes"])
+        ctx[k] ??= [];
+      return { ...ctx, learning: learnFrom(ctx, date(Date.now())) };
+    },
+    async save_learning({ topic, subject, expected, request, body }) {
+      if (
+        ![
+          "enrichment",
+          "analysis",
+          "research",
+          "experiment",
+          "insight",
+        ].includes(topic)
+      )
+        throw Error("Unknown topic");
+      return query(
+        "select studio_private.learn($1,$2,$3,$4,$5::jsonb) as result",
+        [topic, subject, expected, request, JSON.stringify(body)],
+      );
+    },
+    async match_post({ idea, expected, request, post }) {
+      return query("select studio_private.match_post($1,$2,$3,$4) as result", [
+        idea,
+        expected,
+        request,
+        post,
       ]);
     },
     async propose_idea({ idea, expected, request, draft, why }) {
@@ -66,6 +95,13 @@ export function socialTools(db) {
             );
             const r = normalize(k, obj, day);
             if (!r) continue;
+            Object.assign(r.social, {
+              periodStart: packet.periodStart ?? null,
+              periodEnd: packet.periodEnd ?? null,
+              definition: packet.definition ?? null,
+              coverage: "validated packet",
+              observedDay: day,
+            });
             if (r.kind === "post") {
               const label = labels[r.entity];
               if (label)

@@ -275,99 +275,7 @@ main.social {
 .detail {
   grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
 }
-.recent {
-  margin: 16px 0;
-  grid-template-columns: repeat(3, 1fr);
-}
-.published .thumb {
-  width: 46px;
-  height: 60px;
-}
-.social .published {
-  font-size: 13px;
-  gap: 9px;
-  padding: 7px 0;
-}
-.fortnight {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 8px;
-  align-items: start;
-}
-.daycard {
-  padding: 10px;
-  font-size: 13px;
-  border-radius: 11px;
-  min-height: 100%;
-  position: relative;
-}
-.now {
-  border-color: var(--accent);
-}
-.daycard > .s-head {
-  gap: 2px;
-}
-.daycard > .s-head button {
-  min-width: 20px;
-  font-size: 18px;
-  min-height: 28px;
-}
-.daycard .published {
-  flex-wrap: wrap;
-}
-.idea {
-  margin-top: 8px;
-  border-radius: 9px;
-  background: var(--wash);
-  padding: 10px;
-}
-.idea summary {
-  list-style: none;
-  padding: 0;
-  color: var(--ink);
-}
-.idea strong {
-  font: 550 17px/1.15 Type;
-  margin: 6px 0;
-  letter-spacing: -0.02em;
-}
-.idea small {
-  display: block;
-  font-size: 12px;
-  text-transform: capitalize;
-}
-.daycard:has(.idea[open]) {
-  grid-column: span 3;
-}
-.idea[open] {
-  padding: 15px;
-}
-.idea p b {
-  display: block;
-  color: var(--ink);
-}
-.editor {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-}
-.editor .wide,
-.editor h3 {
-  grid-column: 1/-1;
-}
-.editor label {
-  display: grid;
-  gap: 5px;
-  min-width: 0;
-}
-.editor select {
-  width: 100%;
-  min-height: 44px;
-}
 @media (max-width: 1200px) {
-  .fortnight {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
   .entry {
     grid-template-columns: 1fr 26px;
   }
@@ -408,17 +316,6 @@ main.social {
   .social .s-head h3 {
     font-size: 20px;
   }
-  .fortnight,
-  .editor {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .daycard:has(.idea[open]) {
-    grid-column: 1/-1;
-  }
-  .recent {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
   .social .entry {
     gap: 8px;
   }
@@ -436,9 +333,6 @@ main.social {
   }
   .social .dates input[type="date"] {
     width: 46%;
-  }
-  .editor label {
-    grid-column: 1/-1;
   }
 }
 
@@ -479,13 +373,302 @@ main.social {
     align-items: baseline;
     gap: 8px;
   }
-  .social .daycard {
-    padding: 8px;
+}
+.social .capture,
+.boardtabs,
+.sliptop,
+.actions,
+.heading,
+.actions button,
+.reasons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.social .capture {
+  background: #ffffff69;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 8px 10px 8px 18px;
+  margin: 22px 0 10px;
+  color: var(--accent);
+}
+.social .capture input {
+  background: none;
+  border: 0;
+  flex: 1;
+  min-width: 0;
+  padding: 6px;
+  font: 16px Text;
+}
+.social .capture button {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  color: white;
+  width: 36px;
+  height: 36px;
+}
+.boardtabs,
+.reasons {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.boardtabs button,
+.reasons button {
+  color: var(--muted);
+  padding: 5px 11px;
+  border-radius: 30px;
+}
+.boardtabs button[aria-pressed="true"],
+.reasons button {
+  color: var(--accent);
+  background: var(--wash);
+}
+.boardtabs select {
+  margin-left: auto;
+  max-width: 100%;
+}
+.board h2 {
+  margin: 22px 0 12px;
+  font: italic 520 27px Type;
+  letter-spacing: -0.04em;
+}
+.board h2 span {
+  color: var(--pink);
+  font-size: 20px;
+}
+.ideaGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.slip {
+  background: #ffffff63;
+  padding: 12px 17px 8px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  scroll-margin: 65px;
+}
+.priorityGrid .slip {
+  background: #fce9e8;
+  border-color: #efd3d4;
+}
+.priorityGrid .slip:nth-child(2) {
+  background: #f9edc9;
+  border-color: #efdeac;
+}
+.priorityGrid .slip:nth-child(3) {
+  background: #e9eedf;
+  border-color: #dbe2ce;
+}
+.sliptop {
+  gap: 5px;
+  min-height: 32px;
+}
+.sliptop small {
+  font-size: 12px;
+  line-height: 1.3;
+}
+.sliptop button {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+}
+.slip .handle {
+  touch-action: none;
+  cursor: grab;
+  color: var(--muted);
+  margin-left: -7px;
+}
+.slip .love {
+  margin-left: auto;
+}
+.chosen,
+.landing {
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
+}
+.heading h3 {
+  font: 540 21px/1.12 Type;
+  letter-spacing: -0.035em;
+  min-width: 0;
+  display: block;
+}
+.motif {
+  color: var(--accent);
+  transform: rotate(-10deg);
+}
+.slip p,
+.prompt {
+  font: 14px/1.42 Text;
+  margin: 0;
+}
+.slip .why {
+  color: var(--muted);
+  font: italic 420 14px/1.38 Type;
+}
+.slip details {
+  margin: 0;
+}
+.slip summary,
+.reading summary {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  color: var(--muted);
+  font: 500 13px Text;
+  padding: 6px 0;
+}
+.slip details[open] svg {
+  transform: none;
+}
+.slip details img {
+  max-width: 100%;
+}
+.actions {
+  justify-content: space-between;
+  border-top: 1px solid #73472a22;
+  gap: 3px;
+  padding-top: 3px;
+}
+.actions button {
+  gap: 5px;
+  font-size: 13px;
+}
+.actions svg {
+  width: 15px;
+}
+.slip:has(.revise) {
+  grid-column: 1/-1;
+}
+.revise {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 10px;
+}
+.revise label {
+  font-size: 13px;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.revise textarea,
+.revise input,
+.social .slip select,
+.social details textarea {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  font: 16px Text;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 8px;
+}
+.reading {
+  padding: 20px 0;
+  border-top: 1px solid var(--line);
+}
+.prompt {
+  margin: 14px 0;
+  background: var(--wash);
+  padding: 14px;
+  border-radius: 14px;
+}
+.signals {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 17px 0;
+  gap: 14px;
+}
+.signals div {
+  flex: 1 0 90px;
+}
+.signals b {
+  display: block;
+  font: 520 25px Type;
+}
+@media (max-width: 1130px) {
+  .ideaGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .social .idea {
-    padding: 7px;
+}
+@media (max-width: 620px) {
+  .ideaGrid {
+    grid-template-columns: 1fr;
+    gap: 12px;
   }
-  .social .idea[open] {
-    padding: 14px;
+  .boardtabs {
+    justify-content: space-between;
+    gap: 2px;
   }
+  .boardtabs button {
+    padding: 5px 7px;
+    font-size: 13px;
+  }
+  .boardtabs select {
+    margin: 7px 0 0;
+    font-size: 13px;
+    min-height: 33px;
+  }
+  .slip {
+    gap: 6px;
+  }
+  .board h2 {
+    margin-top: 16px;
+  }
+  .signals {
+    gap: 10px;
+  }
+  .signals b {
+    font-size: 21px;
+  }
+  .social .capture {
+    margin-top: 16px;
+  }
+}
+.reading .entry {
+  grid-template-columns: 1fr auto;
+}
+.social .capture button {
+  flex: none;
+}
+.social .ideaGrid {
+  align-items: stretch;
+}
+.slip details {
+  margin-top: auto;
+}
+.social .sliptop button {
+  padding: 0;
+}
+.revise .moreFields {
+  grid-column: 1/-1;
+}
+.revise .moreFields summary {
+  margin: 0 0 10px;
+  padding: 10px 0;
+}
+.social .reading summary::after {
+  content: "＋";
+  margin-left: auto;
+}
+.social .reading details[open] > summary::after {
+  content: "−";
+}
+.social .reading summary {
+  padding: 9px 0;
+}
+.social .reading .entrylink {
+  min-width: 0;
+}
+.social .reading .entrylink div {
+  min-width: 0;
 }
