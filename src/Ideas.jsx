@@ -159,6 +159,7 @@ function Motif({ title }) {
   );
 }
 export default function Ideas({
+  batch,
   legacy,
   revisions,
   notes,
@@ -177,6 +178,12 @@ export default function Ideas({
   const drag = useRef(),
     pending = useRef();
   const [heart, setHeart] = useState(null);
+  useEffect(() => {
+    if (batch) {
+      setTab(0);
+      setPurpose("");
+    }
+  }, [batch]);
   const savedIds = savedIdeas(revisions);
   const all = latestIdeas(revisions, notes);
   const unfinished = all.filter(

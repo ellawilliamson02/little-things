@@ -92,7 +92,11 @@ export function section(t, day, today, mon) {
   if (t.done) return "Completed";
   if (t.plan === day) return "day";
   if (day === today && t.plan && t.plan < today) return "Earlier plans";
-  if (t.due === day || (day === today && t.due && t.due < today)) return "day";
+  if (
+    !t.explicitPlan &&
+    (t.due === day || (day === today && t.due && t.due < today))
+  )
+    return "day";
   if (!t.plan) return "Someday";
   if (
     t.plan === "week" ||

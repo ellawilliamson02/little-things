@@ -76,7 +76,10 @@ export function Editor({ t, today, p, commit, close, trash, duplicate }) {
     if (sub.trim())
       b.sub = [...(b.sub || []), { title: sub.trim(), ok: false }];
     if (b.plan !== t.plan) b.anchor = null;
-    if (b.due !== t.due) b.dueAnchor = null;
+    if (b.due !== t.due) {
+      b.dueAnchor = null;
+      b.explicitPlan = false;
+    }
     const changed = Object.fromEntries(
       Object.entries(b).filter(([k, v]) => t[k] !== v),
     );
