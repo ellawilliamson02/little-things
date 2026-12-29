@@ -139,6 +139,11 @@ export default function Social({ route }) {
       live = false;
     };
   }, [refresh]);
+  useEffect(() => {
+    const update = () => reload((n) => n + 1);
+    window.addEventListener("focus", update);
+    return () => window.removeEventListener("focus", update);
+  }, []);
   const tab = ["posts", "insights"].includes(route.split("/")[2])
       ? route.split("/")[2]
       : "ideas",
@@ -283,7 +288,23 @@ export default function Social({ route }) {
               posts={latest(data.rows.filter((x) => x.kind === "post"))}
               platform={platform}
               revisions={data.revisions}
-              reload={() => reload(refresh + 1)}
+              reload={(row) => {
+                set((old) => ({
+                  ...old,
+                  revisions:
+                    row.body.status === "deleted"
+                      ? old.revisions.filter((r) => r.idea !== row.idea)
+                      : [
+                          ...old.revisions.filter(
+                            (r) =>
+                              r.idea !== row.idea ||
+                              r.revision !== row.revision,
+                          ),
+                          row,
+                        ].sort((a, b) => a.revision - b.revision),
+                }));
+                reload((n) => n + 1);
+              }}
             />
           ) : !start || !end || start > end || end > today() ? (
             <p>Choose a valid range ending today or earlier.</p>

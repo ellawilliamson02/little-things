@@ -79,3 +79,15 @@ export function account(rows) {
   };
 }
 export const signed = (x) => (x > 0 ? "+" + number(x) : number(x));
+
+// Replay human decisions independently of publication and workflow changes.
+export function savedIdeas(history) {
+  const saved = new Set();
+  for (const r of [...history].sort((a, b) => a.revision - b.revision)) {
+    if (!r.human) continue;
+    if (r.reason === "Unsaved") saved.delete(r.idea);
+    else if (r.reason === "Saved" || r.body.status === "approved")
+      saved.add(r.idea);
+  }
+  return saved;
+}

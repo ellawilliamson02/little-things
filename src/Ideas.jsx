@@ -1,3 +1,4 @@
+import { savedIdeas } from "./social";
 import React, { useState, useRef, useEffect } from "react";
 import {
   GripVertical,
@@ -107,7 +108,7 @@ function LegacyEditor({ row, close, save }) {
   );
 }
 
-const tabs = ["All ideas", "Mine", "Saved", "Made", "Skipped"];
+const tabs = ["All ideas", "Mine", "Saved Ideas", "Made", "Skipped"];
 const choices = [
   "Not my style",
   "Too much work",
@@ -175,19 +176,20 @@ export default function Ideas({
     [target, hover] = useState();
   const drag = useRef(),
     pending = useRef();
+  const [heart, setHeart] = useState(null);
+  const savedIds = savedIdeas(revisions);
   const all = latestIdeas(revisions, notes);
   const active = all.filter(
     (r) => !["completed", "skipped"].includes(r.body.status),
   );
   const visible = (
-    tab >= 3
-      ? all.filter(
-          (r) => r.body.status === (tab === 3 ? "completed" : "skipped"),
-        )
-      : active.filter(
-          (r) =>
-            tab === 0 || (tab === 1 ? r.mine : r.body.status === "approved"),
-        )
+    tab === 2
+      ? all.filter((r) => savedIds.has(r.idea))
+      : tab >= 3
+        ? all.filter(
+            (r) => r.body.status === (tab === 3 ? "completed" : "skipped"),
+          )
+        : active.filter((r) => tab === 0 || r.mine)
   ).filter(
     ({ body: b }) => !purpose || [b.purpose, b.secondary].includes(purpose),
   );
@@ -198,20 +200,21 @@ export default function Ideas({
   async function write(r, body, why) {
     if (busy) return;
     lock(true);
+    if (["Saved", "Unsaved"].includes(why)) setHeart(r.idea);
     warn("");
     const sig = JSON.stringify([r?.idea, r?.revision, body, why]);
     if (pending.current?.sig !== sig)
       pending.current = { sig, i: r?.idea || key(), token: key() };
     let { i, token } = pending.current;
     try {
-      const { error } = await db.rpc("social_edit", {
+      const { data, error } = await db.rpc("social_edit", {
         i,
         expected: r?.revision || 0,
         token,
         draft: body,
         why,
       });
-      if (error) throw error;
+      if (error || data !== (r?.revision || 0) + 1) throw error;
       pending.current = null;
       if (!r) {
         type((v) => (v === body.title ? "" : v));
@@ -220,10 +223,11 @@ export default function Ideas({
       }
       edit(null);
       skip(null);
-      await reload();
+      reload({ idea: i, revision: data, human: true, reason: why, body });
     } catch {
       warn("Couldn’t save. Reload to check for changes, then try again.");
     } finally {
+      setHeart(null);
       lock(false);
     }
   }
@@ -238,7 +242,7 @@ export default function Ideas({
   }
   function card(r) {
     const b = r.body,
-      saved = b.status === "approved",
+      saved = savedIds.has(r.idea) !== (heart === r.idea),
       idx = active.indexOf(r);
     const patch = (obj, why) => write(r, { ...b, ...obj }, why);
     return (
@@ -306,14 +310,16 @@ export default function Ideas({
               .filter(Boolean)
               .join(" · ")}
           </small>
-          {idx >= 0 && (
+          {(idx >= 0 || savedIds.has(r.idea)) && (
             <button
+              disabled={busy}
+              aria-busy={heart === r.idea}
               className="love"
               aria-pressed={saved}
               aria-label={saved ? "Unsave" : "Save"}
               onClick={() =>
                 patch(
-                  { status: saved ? "suggested" : "approved" },
+                  { status: b.status === "approved" ? "suggested" : b.status },
                   saved ? "Unsaved" : "Saved",
                 )
               }
@@ -605,7 +611,14 @@ export default function Ideas({
       )}
       <div className="boardtabs">
         {tabs.map((x, i) => (
-          <button key={x} aria-pressed={i === tab} onClick={() => setTab(i)}>
+          <button
+            key={x}
+            aria-pressed={i === tab}
+            onClick={() => {
+              setTab(i);
+              setPurpose("");
+            }}
+          >
             {x}
           </button>
         ))}
@@ -620,7 +633,12 @@ export default function Ideas({
           ))}
         </select>
       </div>
-      {error && <p role="alert">{error}</p>}
+      {heart && <span role="status">Saving…</span>}
+      {error && (
+        <p className="saveError" role="alert">
+          {error}
+        </p>
+      )}
       {home && (
         <h2>
           Try next <span>✳</span>

@@ -1,4 +1,5 @@
 import {
+  savedIdeas,
   latest,
   id,
   checkpoint,
@@ -58,6 +59,7 @@ export function learnFrom(context, today) {
     });
   });
   const byStatus = (s) => calendar.filter((r) => r.body.status === s);
+  const saved = savedIdeas([...history, ...calendar]);
   const skipped = byStatus("skipped");
   const purpose = (p) =>
     notes.find((n) => n.topic === "analysis" && n.subject === id(p))?.body
@@ -73,7 +75,9 @@ export function learnFrom(context, today) {
         rank: r.body.rank,
         skip: r.body.skip,
       })),
-    prefer: byStatus("approved"),
+    prefer: calendar.filter(
+      (r) => saved.has(r.idea) && r.body.status !== "skipped",
+    ),
     simplify: skipped.filter((r) => r.body.skip === "Too much work"),
     avoid: skipped.filter((r) => r.body.skip !== "Not right now"),
     revisitLater: skipped
