@@ -89,6 +89,16 @@ export function Editor({ t, today, p, commit, close, trash, duplicate }) {
           Task
           <input required {...field("title")} />
         </label>
+        {a.project && (
+          <label style={{ display: "flex", alignItems: "center" }}>
+            <input
+              type="checkbox"
+              checked={!!a.milestone}
+              onChange={(e) => patch({ milestone: e.target.checked })}
+            />
+            Milestone
+          </label>
+        )}
         <Picks
           today={today}
           value={a.plan}

@@ -118,3 +118,20 @@ assert.equal(learning.outcomes.at(-1).testOpening, true);
 assert.equal(learning.outcomes.at(-1).saves, null);
 assert.equal(learning.outcomes[1].baseline, null);
 console.log("Learning and evidence checks passed");
+const approved = {
+  idea: "idea",
+  revision: 1,
+  human: true,
+  body: { status: "approved" },
+};
+const made = { ...approved, revision: 2, body: { status: "completed" } };
+const removed = { ...made, revision: 3, reason: "Unsaved" };
+const learn = (history) =>
+  learnFrom({ history, calendar: [history.at(-1)] }, published);
+assert.deepEqual(learn([approved, made]).prefer, [made]);
+assert.deepEqual(learn([approved, made, removed]).prefer, []);
+assert.deepEqual(learn([{ ...made, reason: "Saved" }]).outcomes, []);
+assert.deepEqual(
+  learn([{ ...made, reason: "Saved", human: false }]).prefer,
+  [],
+);

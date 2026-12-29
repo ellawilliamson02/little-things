@@ -20,6 +20,15 @@ page.on("pageerror", (e) => {
 const base = "http://127.0.0.1:4367";
 const dir = process.env.SHOTS || "/tmp";
 const wait = (ms) => page.waitForTimeout(ms);
+const revisions = [
+  {
+    idea: "a",
+    revision: 1,
+    human: false,
+    body: { title: "Ink study", status: "suggested" },
+  },
+];
+let rejectHeart = false;
 let rows = {},
   outage = false,
   owned = true;
@@ -45,7 +54,23 @@ await page.route("**/*.supabase.co/**", async (route) => {
   }
   if (path.endsWith("planner_items"))
     return json(Object.entries(rows).map(([id, body]) => ({ id, body })));
-  return json({});
+  if (path.endsWith("studio_members")) return json([{ user_id: "fixture" }]);
+  if (path.endsWith("social_revisions")) return json(revisions);
+  if (path.endsWith("social_edit")) {
+    const { draft, expected, why, i } = req.postDataJSON();
+    await wait(180);
+    if (rejectHeart || expected !== revisions.length)
+      return route.fulfill({ status: 403, json: { message: "Denied" } });
+    revisions.push({
+      idea: i,
+      revision: expected + 1,
+      human: true,
+      reason: why,
+      body: draft,
+    });
+    return json(expected + 1);
+  }
+  return json([]);
 });
 const btn = (name) => page.getByRole("button", { name, exact: true }).first();
 const click = async (name) => btn(name).click();
@@ -231,6 +256,67 @@ try {
   );
   await click("Undo");
   await btn("An offline thought").waitFor();
+  await click("Menu");
+  await click("Social");
+  rejectHeart = true;
+  await click("Save");
+  assert.equal(await btn("Unsave").getAttribute("aria-busy"), "true");
+  await page.getByRole("alert").waitFor();
+  rejectHeart = false;
+  await click("Save");
+  await page.locator(".love[aria-busy=false][aria-pressed=true]").waitFor();
+  await click("Made");
+  await page.locator(".love").waitFor({ state: "hidden" });
+  await page.reload();
+  await click("Saved Ideas");
+  await click("Unsave");
+  await page.locator(".love").waitFor({ state: "hidden" });
+  await click("Menu");
+  await click("Projects");
+  await click("＋ New project");
+  await page.locator("[name=name]").fill("Sample book");
+  await click("Save project");
+  await page.locator("[name=task]").fill("Test inks");
+  await page.locator("[name=day]").fill("2027-02-15");
+  await click("Add");
+  await click("note");
+  await page.locator("[name=note]").fill("Compare warm greys");
+  await click("Save note");
+  await click("image");
+  await page.locator("[name=image]").setInputFiles("public/icon-192.png");
+  await click("Save image");
+  await page.locator(".pins img").waitFor();
+  await page.getByText("Budget & expenses").click();
+  await click("expense");
+  await page.locator("[name=item]").fill("Paper");
+  await page.locator("[name=cost]").fill("13.50");
+  await click("Save expense");
+  await page.getByText(/Spent 13.50/).waitFor();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await shot("project");
+  await fit(360, 800);
+  await click("Menu");
+  await click("Today");
+  await click("Complete Test inks");
+  await fit(1280, 800);
+  await click("Projects");
+  await page.getByText("Sample book").click();
+  await page.locator(".step s").waitFor();
+  assert.equal(
+    Object.values(rows).filter((t) => t.title === "Test inks").length,
+    1,
+  );
+  await click("Edit Sample book");
+  await page.locator("[name=name]").fill("Ink journal");
+  await click("Save project");
+  await wait(300);
+  await page.reload();
+  await page.getByText("Ink journal").waitFor();
+  await click("Archive");
+  await click("Reopen");
+  page.once("dialog", (d) => d.accept());
+  await click("Delete project");
+  await btn("＋ New project").waitFor();
   assert.equal(errors.length, 0);
   console.log("Planner interaction checks passed");
 } finally {

@@ -15,3 +15,11 @@ Task and preference changes are journaled per account on the device. Each server
 
 ## Private Social
 Sign in as an enrolled planner owner and open `#/social`, `#/social/insights` or `#/social/posts`. Social uses the existing membership check. Check migration history before applying SQL. The existing [Studio storage contract](STUDIO.md) remains the prerequisite for [Social](SOCIAL.md). The Social page requests Metricool rows and the shared idea board. Analytics are excluded from offline planner storage. Keep data exports, login files and keys outside this repository.
+
+## Saved Ideas and Projects
+
+Saved Ideas replays human Saved and Unsaved events by revision, including legacy approved records. Workflow changes do not unheart an idea. The Social learning response reports creative preferences under prefer, independently of post outcomes. Skipped ideas remain excluded from recommendations. Deploy the Social API alongside the UI for the updated learning response.
+
+Projects at #/projects use the deployed shared planner's existing apply_changes and planner_items policies. The original single-owner schema.sql does not set up that shared account mapping. Do not reapply it. Non-task records have key and kind instead of id. Tasks keep their original id and reference a project by project. Removing a project keeps its tasks. Compressed WebP previews share the planner's browser storage quota. Use the pinboard for inspiration and keep original files separately.
+
+Run node tests/social.mjs and node tests/mcp.mjs alongside the browser checks above. Browser tests intercept Supabase. A signed-in preview uses the existing live workspace.

@@ -672,3 +672,14 @@ main.social {
 .social .reading .entrylink div {
   min-width: 0;
 }
+.social .saveError {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--paper);
+  padding: 16px;
+  border: 2px solid var(--accent);
+  z-index: 10;
+  width: min(90%, 420px);
+}

@@ -1,3 +1,5 @@
+import Projects from "./Projects";
+import { FolderHeart } from "lucide-react";
 import Social from "./Social.jsx";
 import { db } from "./sync";
 import { ChartNoAxesCombined } from "lucide-react";
@@ -261,6 +263,7 @@ function Row({
 export default function Planner({ store, logout }) {
   const [route, routeTo] = state(location.hash),
     [member, allow] = state(null);
+  const projects = /^#\/projects(?:\/|$)/.test(route);
   const social = /^#\/social(?:\/|$)/.test(route);
   useEffect(() => {
     let live = true;
@@ -308,7 +311,7 @@ export default function Planner({ store, logout }) {
     const tick = () => T(dateKey()),
       i = setInterval(tick, 10000);
     const onKey = (e) => {
-      if (location.hash.startsWith("#/social")) return;
+      if (/^#\/(social|projects)/.test(location.hash)) return;
       if (
         e.target.closest("input,textarea,select,dialog") ||
         e.ctrlKey ||
@@ -453,7 +456,7 @@ export default function Planner({ store, logout }) {
     P(null);
   }
   function navigate(k) {
-    if (social) {
+    if (social || projects) {
       history.pushState(null, "", location.pathname + location.search);
       routeTo("");
     }
@@ -614,7 +617,7 @@ export default function Planner({ store, logout }) {
   const nav = (k, icon, name) => (
     <button
       key={k}
-      className={!social && filter === k ? "active" : ""}
+      className={!projects && !social && filter === k ? "active" : ""}
       onClick={() => (k === "Search" ? lookup() : navigate(k))}
     >
       {icon}
@@ -642,6 +645,18 @@ export default function Planner({ store, logout }) {
           {nav("Someday", <Cloud />)}
           {nav("Starred", <Star />)}
           {nav("Completed", <Check />)}
+          {member && (
+            <button
+              className={projects ? "active" : ""}
+              onClick={() => {
+                N(false);
+                location.hash = "/projects";
+              }}
+            >
+              <FolderHeart />
+              Projects
+            </button>
+          )}
           {member && (
             <button
               className={social ? "active" : ""}
@@ -673,7 +688,19 @@ export default function Planner({ store, logout }) {
           </div>
         </nav>
       </aside>
-      {social ? (
+      {projects ? (
+        member ? (
+          <Projects
+            key={route}
+            {...{ route, map, all, commit, toggle }}
+            open={(t) => P({ t })}
+            sync={problem || (count ? "Saving…" : "")}
+            retry={store.sync}
+          />
+        ) : (
+          <main>Checking studio membership…</main>
+        )
+      ) : social ? (
         member ? (
           <Social route={route} />
         ) : (
