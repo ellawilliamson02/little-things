@@ -170,7 +170,7 @@ export default function Ideas({
     [purpose, setPurpose] = useState(""),
     [input, type] = useState(""),
     [editing, edit] = useState(),
-    [skipping, skip] = useState(),
+    [notice, notify] = useState(""),
     [busy, lock] = useState(false),
     [error, warn] = useState(""),
     [target, hover] = useState();
@@ -179,9 +179,10 @@ export default function Ideas({
   const [heart, setHeart] = useState(null);
   const savedIds = savedIdeas(revisions);
   const all = latestIdeas(revisions, notes);
-  const active = all.filter(
+  const unfinished = all.filter(
     (r) => !["completed", "skipped"].includes(r.body.status),
   );
+  const active = unfinished.filter((r) => !savedIds.has(r.idea));
   const visible = (
     tab === 2
       ? all.filter((r) => savedIds.has(r.idea))
@@ -189,18 +190,40 @@ export default function Ideas({
         ? all.filter(
             (r) => r.body.status === (tab === 3 ? "completed" : "skipped"),
           )
-        : active.filter((r) => tab === 0 || r.mine)
+        : tab === 1
+          ? unfinished.filter((r) => r.mine)
+          : active
   ).filter(
     ({ body: b }) => !purpose || [b.purpose, b.secondary].includes(purpose),
   );
   useEffect(() => {
+    if (!focus) return;
+    const r = all.find((x) => x.idea === focus);
+    if (r)
+      setTab(
+        savedIds.has(focus)
+          ? 2
+          : r.body.status === "completed"
+            ? 3
+            : r.body.status === "skipped"
+              ? 4
+              : 0,
+      );
+  }, [focus, !!all.length]);
+  useEffect(() => {
     if (focus)
       document.getElementById(focus)?.scrollIntoView({ block: "center" });
-  }, [focus, revisions]);
+  }, [focus, revisions, tab]);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => notify(""), 3500);
+    return () => clearTimeout(timer);
+  }, [notice]);
   async function write(r, body, why) {
     if (busy) return;
     lock(true);
     if (["Saved", "Unsaved"].includes(why)) setHeart(r.idea);
+    notify("");
     warn("");
     const sig = JSON.stringify([r?.idea, r?.revision, body, why]);
     if (pending.current?.sig !== sig)
@@ -222,7 +245,11 @@ export default function Ideas({
         setPurpose("");
       }
       edit(null);
-      skip(null);
+      if (why === "Saved")
+        notify("Saved ♡ We’ll suggest more ideas like this for Ella.");
+      if (why === "Skipped")
+        notify("Skipped. We’ll suggest fewer ideas like this for Ella.");
+      if (why === "Unsaved") notify("Removed from Saved Ideas.");
       reload({ idea: i, revision: data, human: true, reason: why, body });
     } catch {
       warn("Couldn’t save. Reload to check for changes, then try again.");
@@ -310,23 +337,6 @@ export default function Ideas({
               .filter(Boolean)
               .join(" · ")}
           </small>
-          {(idx >= 0 || savedIds.has(r.idea)) && (
-            <button
-              disabled={busy}
-              aria-busy={heart === r.idea}
-              className="love"
-              aria-pressed={saved}
-              aria-label={saved ? "Unsave" : "Save"}
-              onClick={() =>
-                patch(
-                  { status: b.status === "approved" ? "suggested" : b.status },
-                  saved ? "Unsaved" : "Saved",
-                )
-              }
-            >
-              <Heart size={19} fill={saved ? "currentColor" : "none"} />
-            </button>
-          )}
         </div>
         <div className="heading">
           <Motif title={b.title} />
@@ -503,23 +513,17 @@ export default function Ideas({
                 <PenLine />
                 Edit
               </button>
-              {idx >= 0 ? (
-                <>
-                  <button
-                    onClick={() => skip(skipping === r.idea ? null : r.idea)}
-                  >
-                    <SkipForward />
-                    Skip
-                  </button>
-                  <button
-                    onClick={() => patch({ status: "completed" }, "Made")}
-                  >
-                    <Check />
-                    Made
-                  </button>
-                </>
+              {unfinished.includes(r) ? (
+                <button
+                  disabled={busy}
+                  onClick={() => patch({ status: "completed" }, "Made")}
+                >
+                  <Check />
+                  Made
+                </button>
               ) : (
                 <button
+                  disabled={busy}
                   onClick={() =>
                     patch(
                       { status: "suggested", skip: "", post: "" },
@@ -531,19 +535,58 @@ export default function Ideas({
                 </button>
               )}
             </div>
-            {skipping === r.idea && (
-              <div className="reasons">
-                {["", ...choices].map((x) => (
+            {(idx >= 0 || savedIds.has(r.idea)) && (
+              <div className="decisions">
+                <button
+                  disabled={busy}
+                  aria-busy={heart === r.idea}
+                  className="love"
+                  aria-pressed={saved}
+                  onClick={() =>
+                    patch(
+                      {
+                        status:
+                          b.status === "approved" ? "suggested" : b.status,
+                      },
+                      saved ? "Unsaved" : "Saved",
+                    )
+                  }
+                >
+                  <Heart size={17} fill={saved ? "currentColor" : "none"} />
+                  {saved ? "Unsave" : "Save"}
+                </button>
+                {idx >= 0 && (
                   <button
-                    key={x}
+                    disabled={busy}
                     onClick={() =>
-                      patch({ status: "skipped", skip: x }, "Skipped")
+                      patch(
+                        { status: "skipped", skip: "Not my style" },
+                        "Skipped",
+                      )
                     }
                   >
-                    {x || "Just skip"}
+                    <SkipForward size={17} />
+                    Skip
                   </button>
-                ))}
+                )}
               </div>
+            )}
+            {b.status === "skipped" && (
+              <label>
+                Why skip?
+                <select
+                  disabled={busy}
+                  value={b.skip || ""}
+                  onChange={(e) =>
+                    patch({ skip: e.target.value }, "Updated skip reason")
+                  }
+                >
+                  <option value="">Just skip</option>
+                  {choices.map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </label>
             )}
           </>
         )}
@@ -633,7 +676,11 @@ export default function Ideas({
           ))}
         </select>
       </div>
-      {heart && <span role="status">Saving…</span>}
+      {notice && (
+        <div className="ideaNotice" role="status">
+          {notice}
+        </div>
+      )}
       {error && (
         <p className="saveError" role="alert">
           {error}
@@ -653,7 +700,13 @@ export default function Ideas({
           <div className="ideaGrid">{visible.slice(3).map(card)}</div>
         </>
       )}
-      {!visible.length && <p className="note">No ideas here yet.</p>}
+      {!visible.length && (
+        <p className="note">
+          {home
+            ? "You’re caught up. Fresh suggestions will appear here after the next AI update."
+            : "No ideas here yet."}
+        </p>
+      )}
     </div>
   );
 }

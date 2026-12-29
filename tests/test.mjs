@@ -28,6 +28,19 @@ const revisions = [
     body: { title: "Ink study", status: "suggested" },
   },
 ];
+for (const title of [
+  "Colour study",
+  "Studio morning",
+  "Paint swatches",
+  "Paper samples",
+]) {
+  revisions.push({
+    idea: title.replaceAll(" ", ""),
+    revision: 1,
+    human: false,
+    body: { title, status: "suggested" },
+  });
+}
 let rejectHeart = false;
 let rows = {},
   outage = false,
@@ -59,7 +72,10 @@ await page.route("**/*.supabase.co/**", async (route) => {
   if (path.endsWith("social_edit")) {
     const { draft, expected, why, i } = req.postDataJSON();
     await wait(180);
-    if (rejectHeart || expected !== revisions.length)
+    if (
+      rejectHeart ||
+      expected !== revisions.filter((r) => r.idea === i).length
+    )
       return route.fulfill({ status: 403, json: { message: "Denied" } });
     revisions.push({
       idea: i,
@@ -264,11 +280,25 @@ try {
   await page.getByRole("alert").waitFor();
   rejectHeart = false;
   await click("Save");
-  await page.locator(".love[aria-busy=false][aria-pressed=true]").waitFor();
-  await click("Made");
-  await page.locator(".love").waitFor({ state: "hidden" });
+  const queue = page.locator(".priorityGrid");
+  await queue.getByText("Paint swatches").waitFor();
+  assert.equal(await queue.getByText("Ink study").count(), 0);
+  await page.getByText(/suggest more ideas/).waitFor();
+  await click("Skip");
+  await queue.getByText("Paper samples").waitFor();
+  await page.getByText(/suggest fewer ideas/).waitFor();
+  await shot("social-decisions");
   await page.reload();
+  await click("Skipped");
+  await page.getByText("Colour study").waitFor();
+  assert.equal(await page.getByLabel("Why skip?").inputValue(), "Not my style");
   await click("Saved Ideas");
+  await page.getByText("Ink study").waitFor();
+  await page
+    .locator(".actions")
+    .getByRole("button", { name: "Made", exact: true })
+    .click();
+  await btn("Restore").waitFor();
   await click("Unsave");
   await page.locator(".love").waitFor({ state: "hidden" });
   await click("Menu");

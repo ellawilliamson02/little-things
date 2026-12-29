@@ -90,7 +90,7 @@ const descriptions = {
   record_social:
     "Import only original complete Metricool connector packets with exact headers and source UTC stamp for brand 9167084, or record a failed read. Never infer missing data. Does not publish.",
   propose_idea:
-    "Create or revise an untouched AI suggestion. Use a UUID, current revision (0 on creation), request UUID, why and draft with title, status suggested, concept, purpose and reason.",
+    "Read learning before suggesting. Treat prefer as Ella’s creative likes and avoid as dislikes, separately from audience outcomes. Respect skip reasons and use suggestionQueue.refill to replenish with distinct new ideas when authorized. Create or revise an untouched AI suggestion. Use a UUID, current revision (0 on creation), request UUID, why and draft with title, status suggested, concept, purpose and reason.",
   save_learning:
     "Save a revisioned Social note. Include body.summary. Analysis needs inspected and confidence. Enrichment needs expectedIdea and purpose. Insight needs idea UUID.",
   match_post:
