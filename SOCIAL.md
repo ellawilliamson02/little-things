@@ -79,3 +79,11 @@ TKEV02 describes videos published during the period. TKEV12 measures video views
 Save and Skip advance the ranked queue after social_edit confirms a human revision. Saved Ideas replays Saved and Unsaved decisions and earlier approvals across workflow changes. Skip defaults to Not my style. The Skipped tab lets the partner refine that feedback or restore the idea.
 
 At an authorized idea check-in, read the learning section through its last page. Use prefer and avoid as creative feedback, respecting timing and effort notes. Use outcomes only for audience evidence. suggestionQueue.refill counts how many new ideas would bring the untouched reserve back to three. Use distinct concepts for refills. The browser draws from existing suggestions and has no assistant write credentials.
+
+## Reload on the live site
+
+Ideas requests up to three new suggestions. The authenticated server reads shared Social history and only proposes new IDs at revision zero. It sends original AI titles, format and purpose, current feedback and anonymous performance measurements to GPT via Vercel AI Gateway. No planner records or human drafts are included. If Gateway is unavailable it selects unused studio prompts. A later human skip cancels any earlier save. Restoring a skip does not silently save it.
+
+On Insights or Posts, choose Reload and then Connect Metricool on the first visit. The site requests read-only Metricool OAuth access on this device, separate from ChatGPT. The callback is /api/social/refresh on the production origin. Encrypted, short-lived authorization state and a member-bound session use Secure HttpOnly cookies. The connection may need renewing when cookies expire. A successful return starts the import. Reload requests the last 60 Pacific calendar days for brand 9167084 and validates the timezone and both profiles. The adapter validates complete packets per network, timestamps each collection at receipt and checks the resulting sync status. A network failure leaves its last good import available. No scheduler is installed.
+
+Run node tests/refresh.mjs for adapter and suggestion checks. Authenticated end-to-end imports require a member and their Metricool consent.

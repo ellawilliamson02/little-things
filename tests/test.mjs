@@ -88,6 +88,18 @@ await page.route("**/*.supabase.co/**", async (route) => {
   }
   return json([]);
 });
+await page.route("**/api/social/refresh", async (route) => {
+  if (route.request().postDataJSON().action === "ideas") {
+    revisions.push({
+      idea: "fresh",
+      human: false,
+      revision: 1,
+      body: { title: "New palette", status: "suggested", rank: "-1000" },
+    });
+    return route.fulfill({ json: { count: 1, generated: 1 } });
+  }
+  return route.fulfill({ json: { connect: true } });
+});
 const btn = (name) => page.getByRole("button", { name, exact: true }).first();
 const click = async (name) => btn(name).click();
 const add = async (s) => {
@@ -161,6 +173,20 @@ try {
   await shot("small");
   await fit(1380, 960);
   await shot("little-things-desktop");
+  await click("Next period");
+  await page.locator('[data-date="2027-03-07"]').click();
+  await click("Jump to today");
+  const bucket = (k) => page.locator('[data-bucket="' + k + '"]');
+  await bucket("day")
+    .locator(".grip")
+    .first()
+    .dragTo(bucket("Earlier plans").locator("header"));
+  await bucket("Earlier plans").getByText(tasks[0]).waitFor();
+  await bucket("Earlier plans")
+    .locator(".grip")
+    .dragTo(bucket("day").locator(".task").first());
+  await bucket("day").getByText(tasks[0]).waitFor();
+
   await page.locator(".grip").first().dragTo(page.locator(".task").nth(1));
   await wait(120);
   assert.equal(await page.locator(".task").first().innerText(), tasks[1]);
@@ -301,11 +327,23 @@ try {
   await btn("Restore").waitFor();
   await click("Unsave");
   await page.locator(".love").waitFor({ state: "hidden" });
+  await click("Reload ideas");
+  await queue.getByText("New palette").waitFor();
+  await page.getByRole("link", { name: "Insights" }).click();
+  await click("Reload Metricool");
+  await btn("Connect Metricool ↗").waitFor();
   await click("Menu");
   await click("Projects");
   await click("＋ New project");
   await page.locator("[name=name]").fill("Sample book");
   await click("Save project");
+  const stage = page.getByLabel("Stage for Sample book");
+  await stage.selectOption("Quoted");
+  page.once("dialog", (d) => d.dismiss());
+  await stage.selectOption("Working");
+  assert.equal(await stage.inputValue(), "Quoted");
+  await stage.selectOption("Deposit paid");
+  await stage.selectOption("Round one review");
   await page.locator("[name=task]").fill("Test inks");
   await page.locator("[name=day]").fill("2027-02-15");
   await click("Add");
@@ -330,6 +368,24 @@ try {
   await click("Complete Test inks");
   await fit(1280, 800);
   await click("Projects");
+  await click("All");
+  assert.equal(await stage.inputValue(), "Round one review");
+  await shot("stage-view");
+  await page.getByLabel("Sort projects").selectOption("Board");
+  await shot("stage-board");
+  await page
+    .getByLabel("Move Sample book")
+    .dragTo(page.locator('[data-lane="Revisions"] h2'));
+  assert.equal(await stage.inputValue(), "Revisions");
+  await stage.selectOption("Invoice paid");
+  await page
+    .getByText("Archived", { exact: true })
+    .filter({ hasNot: page.locator("button") })
+    .first()
+    .waitFor();
+  await stage.selectOption("Working");
+
+  await page.getByLabel("Sort projects").selectOption("Manual");
   await page.getByText("Sample book").click();
   await page.locator(".step s").waitFor();
   assert.equal(

@@ -113,6 +113,99 @@ async function load() {
   };
 }
 export default function Social({ route }) {
+  const [message, say] = state(""),
+    [connecting, connect] = state(false),
+    [requesting, request] = state(false),
+    [batch, showBatch] = state(0);
+  async function updateBoard(action) {
+    if (requesting) return;
+    request(true);
+    say(
+      action === "ideas"
+        ? "Finding new ideas…"
+        : action === "connect"
+          ? "Opening Metricool…"
+          : "Checking Instagram and TikTok…",
+    );
+    try {
+      const {
+        data: { session },
+      } = await db.auth.getSession();
+      const response = await fetch("/api/social/refresh", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + session.access_token,
+        },
+        body: JSON.stringify({ action }),
+      });
+      if (!response.ok) throw Error();
+      const result = await response.json();
+      if (action === "connect") {
+        if (
+          !result.link?.startsWith("https://app.metricool.com/oauth/authorize?")
+        )
+          throw Error();
+        location.assign(result.link);
+        return;
+      }
+      if (result.connect) {
+        connect(true);
+        say(
+          "Connect Metricool on this device to import new posts and insights. Showing the last import.",
+        );
+      } else if (action === "ideas") {
+        if (result.count) showBatch((n) => n + 1);
+        say(
+          result.count
+            ? result.count +
+                " new " +
+                (result.generated === result.count
+                  ? "AI suggestions"
+                  : "studio ideas") +
+                " in Try next."
+            : "No new ideas this time. Your board is unchanged.",
+        );
+      } else {
+        const ok = result.updated.map((k) => platforms[k]);
+        connect(ok.length !== 2);
+        say(
+          ok.length === 2
+            ? "Instagram and TikTok refreshed."
+            : ok.length
+              ? "Updated " +
+                ok[0] +
+                ". The other account still shows its last import."
+              : "No new import. Check the Metricool connection.",
+        );
+        if (span !== "custom") {
+          from(shift(today(), 1 - Number(span)));
+          to(today());
+        }
+      }
+    } catch {
+      say(
+        action === "ideas"
+          ? "Couldn’t get new ideas. Your board is safe."
+          : "Couldn’t refresh Metricool. Showing the last import.",
+      );
+      connect(action !== "ideas");
+    } finally {
+      reload((n) => n + 1);
+      request(false);
+    }
+  }
+  useEffect(() => {
+    const tag = route.split("/")[3];
+    if (["connected", "connection-failed"].includes(tag)) {
+      location.replace("#/social/posts");
+      if (tag === "connected") updateBoard("metrics");
+      else {
+        say("Metricool didn’t connect. Try again.");
+        connect(true);
+      }
+    }
+  }, []);
   const [data, set] = state(),
     [error, err] = state(false),
     [busy, wait] = state(false),
@@ -152,6 +245,12 @@ export default function Social({ route }) {
       (k) => platform === "both" || k === platform,
     );
   useEffect(() => {
+    if (
+      !requesting &&
+      !connecting &&
+      !/connected|connection-failed/.test(route)
+    )
+      say("");
     if (!route.startsWith("#/social/ideas/")) window.scrollTo(0, 0);
   }, [route]);
   const all = data?.rows.filter((r) => platformList.includes(r.source)) || [],
@@ -169,12 +268,11 @@ export default function Social({ route }) {
           Social <Flower2 size={24} color="var(--accent)" />
         </h1>
         <button
-          disabled={busy}
-          aria-label="Reload saved data"
-          title="Reload saved observations"
-          onClick={() => reload(refresh + 1)}
+          disabled={busy || requesting}
+          aria-label={isIdeas ? "Reload ideas" : "Reload Metricool"}
+          onClick={() => updateBoard(isIdeas ? "ideas" : "metrics")}
         >
-          <RefreshCw size={16} /> {busy ? "Loading…" : "Reload"}
+          <RefreshCw size={16} /> {busy || requesting ? "Loading…" : "Reload"}
         </button>
       </div>
       <div className="s-tabs">
@@ -256,6 +354,19 @@ export default function Social({ route }) {
           )}
         </div>
       )}
+      {message && (
+        <p role="status" className="sync-note">
+          {message}{" "}
+          {connecting && !isIdeas && (
+            <button
+              disabled={requesting}
+              onClick={() => updateBoard("connect")}
+            >
+              Connect Metricool ↗
+            </button>
+          )}
+        </p>
+      )}
       {data && !isIdeas && (
         <p className="sync-note">
           Metricool ·{" "}
@@ -282,6 +393,7 @@ export default function Social({ route }) {
         <>
           {isIdeas ? (
             <Ideas
+              batch={batch}
               legacy={data.legacy}
               notes={data.notes}
               focus={route.split("/")[3]}

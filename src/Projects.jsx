@@ -1,3 +1,21 @@
+import Grip from "./Grip";
+const stages = [
+  "Request",
+  "Reached out",
+  "Planning",
+  "Quoted",
+  "Deposit paid",
+  "Working",
+  "Round one",
+  "Round one review",
+  "Revisions",
+  "Round two",
+  "Round two review",
+  "Handover",
+  "Invoice sent",
+  "Invoice paid",
+];
+const indexOfStage = (x) => stages.indexOf(x.stage);
 import React, { useState } from "react";
 import { Cup, Cat } from "./Art";
 import { Sheet } from "./Editors";
@@ -160,14 +178,36 @@ export default function Projects({
   sync,
   retry,
 }) {
-  const [archived, archive] = useState(false),
+  const [view, choose] = useState("Active"),
+    [sort, setSort] = useState(map.prefs?.projectSort || "Stage"),
+    [stageFilter, filterBy] = useState(""),
     [form, edit] = useState(null);
+  function sortBy(value) {
+    setSort(value);
+    commit({ prefs: { projectSort: value } });
+  }
   const key = route.split("/")[2],
     p = map[key];
   const list = Object.values(map).filter((x) => x.key && !x.deleted);
-  const cards = list
-    .filter((x) => x.kind === "project" && !!x.archived === archived)
-    .sort((a, b) => a.order - b.order);
+  const projects = list.filter((x) => x.kind === "project");
+  const cards = projects
+    .filter(
+      (x) =>
+        (view === "All" || !!x.archived === (view === "Archived")) &&
+        (!stageFilter || stageFilter === (x.stage || "No stage")),
+    )
+    .sort(
+      (a, b) =>
+        (sort === "Stage" && indexOfStage(b) - indexOfStage(a)) ||
+        a.order - b.order ||
+        a.key.localeCompare(b.key),
+    );
+  const lanes = React.useRef();
+  React.useLayoutEffect(() => {
+    const el = lanes.current,
+      first = el?.querySelector("[data-lane]:has([data-card])");
+    if (el && first) el.scrollLeft = Math.max(0, first.offsetLeft - 30);
+  }, [sort, view, stageFilter, !cards.length]);
   const entries = list.filter((x) => x.parent === key && key);
   const tasks = (k) => all.filter((t) => t.project === k && !t.deleted);
   const work = tasks(key);
@@ -190,6 +230,79 @@ export default function Projects({
     if (project) location.hash = "/projects/" + k;
     return true;
   }
+  function changeStage(x, stage) {
+    if (stage === (x.stage || "")) return true;
+    const n = stages.indexOf(stage);
+    if (
+      n > 4 &&
+      !x.depositPaid &&
+      !confirm(
+        "Has the deposit been paid? Confirm to mark it paid and move into " +
+          stage +
+          ".",
+      )
+    )
+      return;
+    return change(x.key, {
+      stage,
+      depositPaid: n >= 4,
+      archived:
+        stage === "Invoice paid"
+          ? true
+          : x.stage === "Invoice paid"
+            ? false
+            : !!x.archived,
+    });
+  }
+  function stage(x) {
+    const i = indexOfStage(x);
+    return (
+      <div className="stage">
+        <select
+          aria-label={"Stage for " + x.name}
+          value={x.stage || ""}
+          onChange={(e) => changeStage(x, e.target.value)}
+        >
+          <option value="">No stage</option>
+          {stages.map((v) => (
+            <option key={v} value={v}>
+              {v === "Invoice paid" ? "Invoice paid · Done" : v}
+            </option>
+          ))}
+        </select>
+        {i >= 0 && (
+          <div
+            className="heat"
+            role="progressbar"
+            aria-label="Project stage"
+            aria-valuemin={1}
+            aria-valuemax={stages.length}
+            aria-valuenow={i + 1}
+            aria-valuetext={x.stage}
+          >
+            {stages.map((v, n) => (
+              <i
+                key={v}
+                title={v}
+                style={
+                  n <= i
+                    ? {
+                        background:
+                          i < 4
+                            ? "#c47a47"
+                            : i < 11
+                              ? "var(--accent)"
+                              : "#538158",
+                      }
+                    : {}
+                }
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
   function progress(x) {
     const a = tasks(x.key),
       n = a.filter((t) => t.done).length;
@@ -211,7 +324,16 @@ export default function Projects({
     if (from < 0 || to < 0 || to >= cards.length || from === to) return;
     const next = [...cards];
     next.splice(to, 0, ...next.splice(from, 1));
-    commit(Object.fromEntries(next.map((x, i) => [x.key, { order: i }])));
+    const slots = cards.map((x) => x.order).sort((a, b) => a - b);
+    if (
+      commit(
+        Object.fromEntries(
+          next.map((x, i) => [x.key, { order: slots[i] + i * 0.001 }]),
+        ),
+      ) &&
+      sort !== "Board"
+    )
+      sortBy("Manual");
   }
   function add(e) {
     e.preventDefault();
@@ -277,6 +399,54 @@ export default function Projects({
       {kind}
     </button>
   );
+  function card(x, i) {
+    return (
+      <article key={x.key} data-card={x.key}>
+        <div className="tools">
+          {x.archived && <small>Archived</small>}
+          <Grip
+            label={"Move " + x.name}
+            selector="[data-card],[data-lane]"
+            drop={(el) => {
+              const target = el.dataset.card;
+              const lane = el.closest("[data-lane]")?.dataset.lane;
+              if (lane != null && !changeStage(x, lane)) return;
+              if (target)
+                move(
+                  i,
+                  cards.findIndex((c) => c.key === target),
+                );
+              else if (lane != null) change(x.key, { order: Date.now() });
+            }}
+          />
+        </div>
+        <a draggable={false} href={"#/projects/" + x.key}>
+          <Cover p={x} />
+          <h2>{x.name}</h2>
+          <p>{x.description}</p>
+          {progress(x)}
+        </a>
+        {stage(x)}
+        <div className="tools">
+          {pencil(x)}
+          <button
+            disabled={!i}
+            aria-label="Move earlier"
+            onClick={() => move(i, i - 1)}
+          >
+            <ArrowLeft size={16} />
+          </button>
+          <button
+            disabled={i === cards.length - 1}
+            aria-label="Move later"
+            onClick={() => move(i, i + 1)}
+          >
+            <ArrowRight size={16} />
+          </button>
+        </div>
+      </article>
+    );
+  }
   const spent = entries.reduce((a, x) => a + Number(x.cost || 0), 0);
   return (
     <main className="projects">
@@ -298,71 +468,68 @@ export default function Projects({
               </button>
             </div>
             <div className="tools">
-              {["Active", "Archived"].map((x, i) => (
+              {["All", "Active", "Archived"].map((x) => (
                 <button
                   key={x}
-                  aria-pressed={archived === !!i}
-                  onClick={() => archive(!!i)}
+                  aria-pressed={view === x}
+                  onClick={() => {
+                    choose(x);
+                    filterBy("");
+                  }}
                 >
                   {x}
                 </button>
               ))}
             </div>
+            <div className="tools stageTools">
+              <select
+                aria-label="Filter by stage"
+                value={stageFilter}
+                onChange={(e) => filterBy(e.target.value)}
+              >
+                <option value="">All stages</option>
+                {["No stage", ...stages].map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+              <select
+                aria-label="Sort projects"
+                value={sort}
+                onChange={(e) => sortBy(e.target.value)}
+              >
+                <option value="Stage">Furthest along</option>
+                <option value="Manual">My order</option>
+                <option value="Board">Stage columns</option>
+              </select>
+            </div>
             {!cards.length && (
               <div className="blank">
                 <Cup />
                 <p>
-                  {archived
+                  {view === "Archived"
                     ? "Nothing tucked away yet."
                     : "What are you dreaming up?"}
                 </p>
               </div>
             )}
-            <div className="folios">
-              {cards.map((x, i) => (
-                <article
-                  key={x.key}
-                  draggable
-                  onDragStart={(e) =>
-                    e.dataTransfer.setData("text/plain", x.key)
-                  }
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    move(
-                      cards.findIndex(
-                        (c) => c.key === e.dataTransfer.getData("text/plain"),
-                      ),
-                      i,
-                    );
-                  }}
-                >
-                  <a draggable={false} href={"#/projects/" + x.key}>
-                    <Cover p={x} />
-                    <h2>{x.name}</h2>
-                    <p>{x.description}</p>
-                    {progress(x)}
-                  </a>
-                  <div className="tools">
-                    {pencil(x)}
-                    <button
-                      disabled={!i}
-                      aria-label="Move earlier"
-                      onClick={() => move(i, i - 1)}
-                    >
-                      <ArrowLeft size={16} />
-                    </button>
-                    <button
-                      disabled={i === cards.length - 1}
-                      aria-label="Move later"
-                      onClick={() => move(i, i + 1)}
-                    >
-                      <ArrowRight size={16} />
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
+            {sort === "Board" ? (
+              <div ref={lanes} className="lanes">
+                {["", ...stages]
+                  .filter(
+                    (v) => !stageFilter || stageFilter === (v || "No stage"),
+                  )
+                  .map((v) => (
+                    <section key={v} data-lane={v}>
+                      <h2>{v || "No stage"}</h2>
+                      {cards
+                        .filter((x) => (x.stage || "") === v)
+                        .map((x) => card(x, cards.indexOf(x)))}
+                    </section>
+                  ))}
+              </div>
+            ) : (
+              <div className="folios">{cards.map(card)}</div>
+            )}
           </>
         ) : (
           <>
@@ -379,6 +546,7 @@ export default function Projects({
                     {p.archived ? "Reopen" : "Archive"}
                   </button>
                 </div>
+                {stage(p)}
                 <p>{p.description}</p>
                 {progress(p)}
                 <h2>Little steps</h2>
@@ -391,7 +559,32 @@ export default function Projects({
                   <button className="primary">Add</button>
                 </form>
                 {work.map((t) => (
-                  <div className="step" key={t.id}>
+                  <div className="step" key={t.id} data-step={t.id}>
+                    <Grip
+                      label={"Move " + t.title}
+                      selector="[data-step]"
+                      drop={(el) => {
+                        const sorted = [...work],
+                          dest = work.findIndex(
+                            (x) => x.id === el.dataset.step,
+                          );
+                        if (dest < 0 || sorted[dest] === t) return;
+                        sorted.splice(
+                          dest,
+                          0,
+                          ...sorted.splice(work.indexOf(t), 1),
+                        );
+                        commit(
+                          Object.fromEntries(
+                            sorted.map((x, i) => [
+                              x.id,
+                              { pos: work[i].pos + i * 0.00001 },
+                            ]),
+                          ),
+                        );
+                      }}
+                    />
+
                     <input
                       type="checkbox"
                       checked={!!t.done}

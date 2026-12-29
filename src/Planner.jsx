@@ -1,3 +1,5 @@
+import Calendar from "./Calendar";
+import Grip from "./Grip";
 import Projects from "./Projects";
 import { FolderHeart } from "lucide-react";
 import Social from "./Social.jsx";
@@ -55,7 +57,6 @@ function Row({
   toggle,
   trash,
   move,
-  drag,
   startDrop,
 }) {
   const [editing, E] = state(false),
@@ -78,15 +79,7 @@ function Row({
   const sub = t.sub || [],
     late = t.due && t.due < today && !t.done;
   return (
-    <div
-      className="swipe"
-      data-row={t.id}
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => {
-        e.preventDefault();
-        startDrop(t, items);
-      }}
-    >
+    <div className="swipe" data-row={t.id}>
       {dx !== 0 && (
         <div className={"under " + (dx > 0 ? "right" : "left")}>
           {dx > 0 ? (t.done ? "Reopen" : "Done") : "Delete"}
@@ -118,44 +111,12 @@ function Row({
         }}
         onTouchCancel={() => D(0)}
       >
-        <button
-          className="grip"
-          draggable
-          aria-label="Reorder task"
-          onDragStart={(e) => {
-            drag.current = t;
-            e.dataTransfer.setData("text/plain", t.id);
-          }}
-          onPointerDown={(e) => {
-            if (e.pointerType === "touch") {
-              drag.current = t;
-              e.currentTarget.setPointerCapture(e.pointerId);
-            }
-          }}
-          onPointerMove={(e) => {
-            if (e.pointerType === "touch" && drag.current)
-              e.currentTarget.closest(".row").style.opacity = ".5";
-          }}
-          onPointerCancel={(e) => {
-            drag.current = null;
-            e.currentTarget.closest(".row").style.opacity = "";
-          }}
-          onPointerUp={(e) => {
-            if (e.pointerType === "touch") {
-              e.currentTarget.closest(".row").style.opacity = "";
-              const to = document
-                .elementFromPoint(e.clientX, e.clientY)
-                ?.closest("[data-row]")?.dataset.row;
-              startDrop(
-                items.find((q) => q.id === to),
-                items,
-              );
-            }
-          }}
-          onClick={() => move(t, items, index)}
-        >
-          <GripVertical size={16} />
-        </button>
+        <Grip
+          label="Reorder task"
+          selector="[data-row],[data-bucket],[data-date]"
+          tap={() => move(t, items, index)}
+          drop={(target) => startDrop(t, items, target)}
+        />
         <button
           className="tick"
           aria-label={(t.done ? "Reopen " : "Complete ") + t.title}
@@ -304,7 +265,6 @@ export default function Planner({ store, logout }) {
     [toast, Z] = state(null);
   const input = useRef(),
     search = useRef(),
-    drag = useRef(),
     timer = useRef();
   useEffect(() => store.subscribe(S), [store]);
   useEffect(() => {
@@ -487,14 +447,54 @@ export default function Planner({ store, logout }) {
       "Reordered",
     );
   }
-  function startDrop(t, arr) {
-    if (t && drag.current)
-      reorder(
-        arr,
-        arr.findIndex((a) => a.id === drag.current.id),
-        arr.findIndex((a) => a.id === t.id),
+  function startDrop(t, source, target) {
+    const to = target.dataset.row;
+    if (to === t.id) return;
+    const k = target.closest("[data-bucket]")?.dataset.bucket;
+    const from = source.indexOf(t);
+    if (to && source.some((x) => x.id === to))
+      return reorder(
+        source,
+        from,
+        source.findIndex((x) => x.id === to),
       );
-    drag.current = null;
+    if (filter) return;
+    const date = target.dataset.date;
+    if (!date && !k) return;
+    const items = date
+      ? live.filter((x) => x.plan === date && !x.done)
+      : group(k);
+    if (!date && items.includes(t))
+      return reorder(items, items.indexOf(t), items.length - 1);
+    const change = { changed: true, explicitPlan: true };
+    if (k === "Completed") return toggle(t);
+    if (t.done) change.done = "";
+    const plans = {
+      day,
+      Someday: "",
+      "This week": "week",
+      "Earlier plans": shift(today, -1),
+      "Other dates": shift(week, 7),
+    };
+    change.plan =
+      date ??
+      (to && ["Earlier plans", "Other dates"].includes(k)
+        ? map[to].plan
+        : plans[k]);
+    change.anchor = null;
+    const ordered = items.filter((x) => x.id !== t.id);
+    const slots = ordered.map((x) => x.pos);
+    slots.push((slots.at(-1) || 0) + 1024);
+    ordered.splice(
+      to ? ordered.findIndex((x) => x.id === to) : ordered.length,
+      0,
+      t,
+    );
+    const patch = Object.fromEntries(
+      ordered.map((x, i) => [x.id, { pos: slots[i] + i * 0.00001 }]),
+    );
+    Object.assign(patch[t.id], change);
+    if (commit(patch, "Moved") && k) U({ ...fold, [k]: false });
   }
   const week = first(day, p.monday),
     live = all.filter((a) => !a.deleted);
@@ -535,7 +535,6 @@ export default function Planner({ store, logout }) {
         commit,
         toggle,
         trash,
-        drag,
         startDrop,
       }}
       open={(t) => P({ t })}
@@ -544,10 +543,11 @@ export default function Planner({ store, logout }) {
   );
   function list(k, items) {
     if (
-      !filter &&
-      k !== "day" &&
-      !items.length &&
-      ["Earlier plans", "Other dates", "Completed"].includes(k)
+      (!filter &&
+        k !== "day" &&
+        !items.length &&
+        ["Other dates", "Completed"].includes(k)) ||
+      (!filter && k === "Earlier plans" && day !== today && !items.length)
     )
       return null;
     const name =
@@ -561,13 +561,13 @@ export default function Planner({ store, logout }) {
       (k === "Completed"
         ? !p.completed
         : ["Someday", "Other dates"].includes(k));
-    if (k === "Completed") items.sort((a, b) => b.done.localeCompare(a.done));
+
     const done =
       k === "day" &&
       live.some((a) => a.done === day) &&
       !group("Earlier plans").length;
     return (
-      <section key={k} className="list">
+      <section key={k} data-bucket={k} className="list">
         <header>
           <button
             className="heading"
@@ -580,7 +580,7 @@ export default function Planner({ store, logout }) {
               style={{ transform: hidden ? "rotate(-90deg)" : "" }}
             />
           </button>
-          {k === "Earlier plans" ? (
+          {k === "Earlier plans" && items.length ? (
             <button onClick={() => P({ move: items })}>Move all</button>
           ) : (
             ["day", "Someday", "This week"].includes(k) && (
@@ -711,7 +711,7 @@ export default function Planner({ store, logout }) {
           </main>
         )
       ) : (
-        <main>
+        <main className={filter ? "" : "daily"}>
           <div className="page">
             <div className="lineTop">
               <span>{p.name}’s planner</span>
@@ -724,7 +724,7 @@ export default function Planner({ store, logout }) {
                 <h1>{filter ? label : fmt(day, { weekday: "long" })}</h1>
                 <div className="month">
                   {fmt(day, { month: "long", day: "numeric", year: "numeric" })}
-                  {(filter || selected) && (
+                  {filter && (
                     <button onClick={() => navigate("")}>Today ↗</button>
                   )}
                 </div>
@@ -732,36 +732,7 @@ export default function Planner({ store, logout }) {
               {p.art && <Cup />}
             </div>
             {!filter && (
-              <div className="week">
-                <button
-                  aria-label="Previous week"
-                  onClick={() => pick(shift(day, -7))}
-                >
-                  <ChevronLeft />
-                </button>
-                {Array.from({ length: 7 }, (_, i) => {
-                  const d = shift(week, i);
-                  return (
-                    <button
-                      key={d}
-                      aria-label={fmt(d)}
-                      aria-pressed={day === d}
-                      className={d === today ? "now" : ""}
-                      onClick={() => pick(d)}
-                    >
-                      <small>{fmt(d, { weekday: "short" })}</small>
-                      <strong>{+d.slice(-2)}</strong>
-                      {live.some((t) => t.plan === d && !t.done) && <i />}
-                    </button>
-                  );
-                })}
-                <button
-                  aria-label="Next week"
-                  onClick={() => pick(shift(day, 7))}
-                >
-                  <ChevronRight />
-                </button>
-              </div>
+              <Calendar {...{ day, today, pick, live }} monday={p.monday} />
             )}
             {filter === "Search" && (
               <input
@@ -800,9 +771,11 @@ export default function Planner({ store, logout }) {
                     ).map(showRow)}
               </div>
             ) : (
-              ["day", "Earlier plans", ...horizons.slice(1)].map((k) =>
-                list(k, group(k)),
-              )
+              <div className="buckets">
+                {["day", "Earlier plans", ...horizons.slice(1)].map((k) =>
+                  list(k, group(k)),
+                )}
+              </div>
             )}
           </div>
           <div className={"dock " + (writing ? "writing" : "")}>

@@ -43,6 +43,7 @@ export function learnFrom(context, today) {
           : null;
       return {
         post: id(p),
+        format: p.format,
         age,
         day: p.day,
         views: p.views,

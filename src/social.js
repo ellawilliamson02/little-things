@@ -85,7 +85,8 @@ export function savedIdeas(history) {
   const saved = new Set();
   for (const r of [...history].sort((a, b) => a.revision - b.revision)) {
     if (!r.human) continue;
-    if (r.reason === "Unsaved") saved.delete(r.idea);
+    if (r.reason === "Unsaved" || r.body.status === "skipped")
+      saved.delete(r.idea);
     else if (r.reason === "Saved" || r.body.status === "approved")
       saved.add(r.idea);
   }
