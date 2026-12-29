@@ -73,3 +73,9 @@ await tools.record_social({
 Only the trusted adapter accepts the optional covers and labels maps. Omit both for MCP calls. Only include verified labels by post ID with purpose, optional secondary and confidence. Covers are stripped, base64 WebP under 60,000 characters keyed by ID. Do not persist signed URLs. On missing or invalid pages call record_social with only brand, network, stamp and failure. Allowed values are authorization, rate limit, incomplete, invalid data and source unavailable. Do not send error bodies. Failure retains prior success. Account rows use reporting day and posts use observation day. One latest reading per key per day is retained.
 
 TKEV02 describes videos published during the period. TKEV12 measures video views during it. TKPO23 is eligible only for Business publications from 2026-11-19. TKPO9999 began including saves then. Compute a consistent response rate from likes, comments and shares per 1,000 views across all dates. Keep saves separate. Withhold zero reach conflicting with views. Keep TKPO13 raw until the scale is verified. IGEV07 is deprecated. Use IGPO29 only for feed attribution. Never attribute account growth to a TikTok. Do not sum reach or follower balances.
+
+## Reviewing suggestions
+
+Save and Skip advance the ranked queue after social_edit confirms a human revision. Saved Ideas replays Saved and Unsaved decisions and earlier approvals across workflow changes. Skip defaults to Not my style. The Skipped tab lets the partner refine that feedback or restore the idea.
+
+At an authorized idea check-in, read the learning section through its last page. Use prefer and avoid as creative feedback, respecting timing and effort notes. Use outcomes only for audience evidence. suggestionQueue.refill counts how many new ideas would bring the untouched reserve back to three. Use distinct concepts for refills. The browser draws from existing suggestions and has no assistant write credentials.

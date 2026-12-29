@@ -135,3 +135,31 @@ assert.deepEqual(
   learn([{ ...made, reason: "Saved", human: false }]).prefer,
   [],
 );
+const like = {
+  idea: "x",
+  revision: 2,
+  human: true,
+  reason: "Saved",
+  body: { status: "suggested" },
+};
+const dislike = {
+  idea: "y",
+  revision: 2,
+  human: true,
+  reason: "Skipped",
+  body: { status: "skipped", skip: "Not my style" },
+};
+const next = {
+  idea: "z",
+  revision: 1,
+  human: false,
+  body: { status: "suggested" },
+};
+const preferences = learnFrom(
+  { calendar: [like, dislike, next], history: [like, dislike, next] },
+  published,
+);
+assert.deepEqual(preferences.prefer, [like]);
+assert.deepEqual(preferences.avoid, [dislike]);
+assert.deepEqual(preferences.suggestionQueue, [{ remaining: 1, refill: 2 }]);
+assert.deepEqual(preferences.outcomes, []);

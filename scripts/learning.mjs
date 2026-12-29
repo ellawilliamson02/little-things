@@ -61,10 +61,14 @@ export function learnFrom(context, today) {
   const byStatus = (s) => calendar.filter((r) => r.body.status === s);
   const saved = savedIdeas([...history, ...calendar]);
   const skipped = byStatus("skipped");
+  const remaining = calendar.filter(
+    (r) => r.body.status === "suggested" && !saved.has(r.idea) && !r.human,
+  ).length;
   const purpose = (p) =>
     notes.find((n) => n.topic === "analysis" && n.subject === id(p))?.body
       .purpose || p.social?.purpose;
   return {
+    suggestionQueue: [{ remaining, refill: Math.max(0, 3 - remaining) }],
     outcomes,
     recentPurposes: recent.slice(0, 6).map(purpose),
     changes: history
