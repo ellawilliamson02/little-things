@@ -25,13 +25,34 @@ export function storeFor(uid) {
       return false;
     }
   }
+  let typingTimer;
   function update(changes) {
     const s = get();
+    const [item] = Object.keys(changes);
+    const isTyping =
+      Object.keys(changes).length === 1 &&
+      s.map[item]?.kind === "notebook" &&
+      Object.keys(changes[item]).every((k) => k === "lines" || k === "title");
+    // Persist each keystroke offline. Consecutive edits to the same field
+    // supersede its pending snapshot, always with a fresh id for in-flight writes.
+    const previous = s.queue.at(-1)?.changes;
+    if (
+      isTyping &&
+      previous &&
+      Object.keys(previous).length === 1 &&
+      previous[item] &&
+      Object.keys(previous[item]).every((k) => Object.hasOwn(changes[item], k))
+    )
+      s.queue.pop();
     const ok = persist({
       map: merge(s.map, changes),
       queue: [...s.queue, { batch_id: id(), changes }],
     });
-    if (ok) queueMicrotask(sync);
+    if (ok) {
+      clearTimeout(typingTimer);
+      if (isTyping) typingTimer = setTimeout(sync, 280);
+      else queueMicrotask(sync);
+    }
     return ok;
   }
   async function run() {

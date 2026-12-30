@@ -1,66 +1,166 @@
+import { Sheet } from "./Editors";
 import React, { useState } from "react";
 import { ChevronLeft, ChevronRight, CloudSun } from "lucide-react";
 import { first, fmt, shift, noon, dateKey } from "./model";
 function Weather() {
-  const [report, set] = useState("Weather");
-  function locate() {
-    if (!navigator.geolocation) return set("Location unavailable");
-    set("Checking…");
-    navigator.geolocation.getCurrentPosition(
-      async ({ coords }) => {
+  const [open, show] = useState(false),
+    [busy, wait] = useState(false),
+    [places, results] = useState([]),
+    [error, warn] = useState(""),
+    [report, set] = useState("");
+  const [place, choose] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("lt.weather.city"));
+    } catch {
+      return null;
+    }
+  });
+  async function lookup(params) {
+    const r = await fetch("/api/weather?" + new URLSearchParams(params), {
+      signal: AbortSignal.timeout(9000),
+    });
+    if (!r.ok) throw Error();
+    return r.json();
+  }
+  async function forecast(p, remember = false) {
+    wait(true);
+    warn("");
+    try {
+      const { temp, code: c } = await lookup({ lat: p.lat, lon: p.lon });
+      const sky =
+        c === 0
+          ? "Clear"
+          : c < 4
+            ? "Cloudy"
+            : c < 50
+              ? "Fog"
+              : c < 70
+                ? "Rain"
+                : c < 80
+                  ? "Snow"
+                  : c < 85
+                    ? "Showers"
+                    : c < 90
+                      ? "Snow"
+                      : "Storms";
+      set(Math.round(temp) + "°F · " + sky);
+      choose(p);
+      if (remember)
         try {
-          const params = new URLSearchParams({
-            latitude: coords.latitude.toFixed(1),
-            longitude: coords.longitude.toFixed(1),
-            current: "temperature_2m,weather_code",
-            temperature_unit: "fahrenheit",
-          });
-          const r = await fetch(
-            "https://api.open-meteo.com/v1/forecast?" + params,
-            { credentials: "omit", referrerPolicy: "no-referrer" },
-          );
-          const {
-            current: { temperature_2m: t, weather_code: c },
-          } = await r.json();
-          set(
-            Math.round(t) +
-              "°F · " +
-              (c === 0
-                ? "Clear"
-                : c < 4
-                  ? "Cloudy"
-                  : c < 50
-                    ? "Fog"
-                    : c < 70
-                      ? "Rain"
-                      : c < 80
-                        ? "Snow"
-                        : c < 85
-                          ? "Showers"
-                          : c < 90
-                            ? "Snow"
-                            : "Storms"),
-          );
-        } catch {
-          set("Weather unavailable");
-        }
-      },
-      () => set("Location unavailable"),
-      { timeout: 8000, maximumAge: 600000 },
+          localStorage.setItem("lt.weather.city", JSON.stringify(p));
+        } catch {}
+      show(false);
+    } catch {
+      warn("Weather is unavailable. Retry or choose a city.");
+    } finally {
+      wait(false);
+    }
+  }
+  React.useEffect(() => {
+    if (place) forecast(place);
+  }, []);
+  async function search(e) {
+    e.preventDefault();
+    const city = new FormData(e.currentTarget).get("city").trim();
+    if (city.length < 2) return warn("Type a city name.");
+    wait(true);
+    warn("");
+    results([]);
+    try {
+      const { places } = await lookup({ city });
+      results(places);
+      if (!places.length) warn("No matches. Try a nearby city.");
+    } catch {
+      warn("City search is unavailable. Try again.");
+    } finally {
+      wait(false);
+    }
+  }
+  function locate() {
+    const fail = () => {
+      wait(false);
+      warn("Location unavailable. Search by city instead.");
+    };
+    if (!navigator.geolocation) return fail();
+    wait(true);
+    warn("");
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) =>
+        forecast(
+          {
+            lat: coords.latitude.toFixed(1),
+            lon: coords.longitude.toFixed(1),
+            label: "Nearby",
+          },
+          true,
+        ),
+      fail,
+      { timeout: 7000, maximumAge: 600000 },
     );
   }
   return (
     <span>
-      <button
-        onClick={locate}
-        title="Show local weather using approximate location"
-      >
-        <CloudSun size={17} /> {report}
+      <button disabled={busy} onClick={() => show(true)}>
+        <CloudSun size={17} /> {busy ? "Checking…" : report || "Weather"}
       </button>
-      {report.includes("°") && (
-        <a href="https://open-meteo.com" target="_blank" rel="noreferrer">
-          Open-Meteo
-        </a>
+      {open && (
+        <Sheet title="Local weather" close={() => show(false)}>
+          {place && (
+            <p>
+              {place.label} · {report || "No current reading"}{" "}
+              <button disabled={busy} onClick={() => forecast(place)}>
+                Refresh
+              </button>
+            </p>
+          )}
+          <form onSubmit={search}>
+            <label>
+              City
+              <input
+                name="city"
+                autoFocus
+                maxLength={70}
+                placeholder="Search by city"
+              />
+            </label>
+            <button className="primary" disabled={busy}>
+              Search cities
+            </button>
+          </form>
+          {places.map((p) => (
+            <button
+              key={p.label + p.lat}
+              className="place"
+              onClick={() => forecast(p, true)}
+              disabled={busy}
+            >
+              {p.label}
+            </button>
+          ))}
+          <button disabled={busy} onClick={locate}>
+            Use my approximate location
+          </button>
+          {error && <p role="alert">{error}</p>}
+          <p>
+            City or approximate location is saved on this device. Weather by{" "}
+            <a href="https://open-meteo.com/" rel="noreferrer" target="_blank">
+              Open-Meteo
+            </a>
+            .
+          </p>
+          {place && (
+            <button
+              onClick={() => {
+                localStorage.removeItem("lt.weather.city");
+                choose(null);
+                set("");
+                show(false);
+              }}
+            >
+              Forget location
+            </button>
+          )}
+        </Sheet>
       )}
     </span>
   );

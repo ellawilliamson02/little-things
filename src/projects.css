@@ -290,3 +290,193 @@
 .lanes {
   position: relative;
 }
+.pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.app .pills button {
+  font-size: 14px;
+  font-weight: 550;
+  padding: 7px 13px;
+  min-height: 36px;
+  border-radius: 40px;
+  color: var(--muted);
+}
+.app .pills button:hover {
+  background: var(--wash);
+}
+.app .pills button[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--accent);
+}
+.views,
+.sortPills {
+  display: inline-flex;
+  background: var(--wash);
+  padding: 4px;
+  border-radius: 30px;
+  margin: 12px 0;
+}
+.sortPills {
+  float: right;
+}
+.stageOptions {
+  clear: both;
+  margin: 8px 0 16px;
+}
+.app .stageOptions button {
+  border: 1px solid var(--line);
+  font-size: 13px;
+  padding: 6px 11px;
+}
+.folios {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.studio [data-card] {
+  background: color-mix(in srgb, var(--project-color) 13%, var(--paper));
+  border-color: color-mix(in srgb, var(--project-color) 42%, var(--line));
+  box-shadow: none;
+  border-radius: 24px;
+}
+.studio .folios article {
+  display: grid;
+  grid-template-columns: 30px 1fr minmax(168px, 28%) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 14px 18px 14px 8px;
+}
+.folios article > .tools:first-child {
+  margin: 0;
+}
+.folios .tools {
+  gap: 0;
+}
+.studio [data-card] button:not(.stagePick) {
+  min-width: 30px;
+  padding: 4px 6px;
+}
+.folios [data-card] a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.studio [data-card] h2 {
+  font: 550 clamp(19px, 2vw, 25px)/1.2 Type;
+  margin: 0;
+}
+.studio [data-card] p {
+  margin: 5px 0;
+  color: var(--muted);
+  font-size: 14px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.studio .folios .swatch {
+  flex: none;
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+}
+.studio .folios .swatch > * {
+  width: 60px;
+  height: 60px;
+  object-fit: cover;
+  margin: 0;
+}
+.folios .stageOptions {
+  grid-column: 2/-1;
+  margin: 0;
+}
+.studio .stagePick {
+  width: 100%;
+  display: block;
+  text-align: left;
+}
+.studio .stage {
+  margin: 8px 0;
+}
+.stageLabel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+.stageLabel b {
+  font-variant-numeric: tabular-nums;
+}
+.studio .heat {
+  height: 9px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  margin: 8px 0 0;
+}
+.studio .heat i {
+  display: block;
+  flex: none;
+  height: 100%;
+  border-radius: inherit;
+  transition: width 0.25s;
+}
+.folios article > .tools:nth-child(4) button:not(:first-child) {
+  display: none;
+}
+@media (max-width: 960px) {
+  .sortPills {
+    float: none;
+    margin-top: 0;
+  }
+  .views {
+    margin-right: 8px;
+  }
+}
+@media (max-width: 600px) {
+  .studio .folios article {
+    grid-template-columns: 26px minmax(0, 1fr) 32px;
+    padding: 10px;
+    gap: 4px;
+  }
+  .folios .stagePick {
+    grid-row: 2;
+    grid-column: 2/-1;
+    padding: 0 4px !important;
+  }
+  .folios article > .tools:nth-child(4) {
+    grid-row: 1;
+    grid-column: 3;
+  }
+  .folios .stageOptions {
+    grid-column: 1/-1;
+  }
+  .app .pills button {
+    font-size: 13px;
+    padding: 5px 9px;
+  }
+  .app .stageOptions {
+    flex-wrap: nowrap;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  .app .stageOptions button {
+    flex: none;
+  }
+  .studio .folios .swatch,
+  .studio .folios .swatch > * {
+    width: 38px;
+    height: 38px;
+  }
+  .sortPills {
+    background: transparent;
+  }
+  .stageLabel {
+    font-size: 13px;
+  }
+}

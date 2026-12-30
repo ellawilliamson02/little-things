@@ -117,7 +117,9 @@ export default function Social({ route }) {
     [connecting, connect] = state(false),
     [requesting, request] = state(false),
     [batch, showBatch] = state(0);
+  const attempted = React.useRef(false);
   async function updateBoard(action) {
+    if (action === "metrics") attempted.current = true;
     if (requesting) return;
     request(true);
     say(
@@ -168,14 +170,16 @@ export default function Social({ route }) {
         );
       } else {
         const ok = result.updated.map((k) => platforms[k]);
-        connect(ok.length !== 2);
+        connect(false);
         say(
           ok.length === 2
             ? "Instagram and TikTok refreshed."
             : ok.length
               ? "Updated " +
                 ok[0] +
-                ". The other account still shows its last import."
+                ". " +
+                (ok[0] === "Instagram" ? "TikTok" : "Instagram") +
+                " couldn’t refresh. Try Reload again."
               : "No new import. Check the Metricool connection.",
         );
         if (span !== "custom") {
@@ -253,6 +257,22 @@ export default function Social({ route }) {
       say("");
     if (!route.startsWith("#/social/ideas/")) window.scrollTo(0, 0);
   }, [route]);
+  useEffect(() => {
+    if (
+      !data ||
+      isIdeas ||
+      attempted.current ||
+      requesting ||
+      connecting ||
+      busy ||
+      route.includes("connection-failed")
+    )
+      return;
+    const ig = data.sync.find((x) => x.source === "instagram")?.succeeded;
+    const tk = data.sync.find((x) => x.source === "tiktok")?.succeeded;
+    if (ig && (!tk || Date.parse(ig) - Date.parse(tk) > 3600000))
+      updateBoard("metrics");
+  }, [data, isIdeas, busy, requesting, connecting, route]);
   const all = data?.rows.filter((r) => platformList.includes(r.source)) || [],
     posts = all.filter((r) => r.kind === "post"),
     inRange = (d) => d >= start && d <= end;

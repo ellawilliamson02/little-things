@@ -76,8 +76,15 @@ export async function importMetrics(call, tools) {
         )
       )
         updated.push(network);
-    } catch {
-      /* A partial packet must never replace the last good import. */
+    } catch (error) {
+      // Never log the response, account data or credentials.
+      console.warn(
+        "Social import failed",
+        network,
+        /^[A-Z0-9]{5}$/.test(error.code)
+          ? error.code
+          : "provider or packet error",
+      );
     }
   }
   return { updated };

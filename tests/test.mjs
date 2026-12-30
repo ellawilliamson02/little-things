@@ -180,9 +180,9 @@ try {
   await bucket("day")
     .locator(".grip")
     .first()
-    .dragTo(bucket("Earlier plans").locator("header"));
-  await bucket("Earlier plans").getByText(tasks[0]).waitFor();
-  await bucket("Earlier plans")
+    .dragTo(bucket("Missed").locator("header"));
+  await bucket("Missed").getByText(tasks[0]).waitFor();
+  await bucket("Missed")
     .locator(".grip")
     .dragTo(bucket("day").locator(".task").first());
   await bucket("day").getByText(tasks[0]).waitFor();
@@ -242,7 +242,7 @@ try {
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await page.getByRole("heading", { name: "Tuesday" }).waitFor();
   assert.equal(await btn("An offline thought").count(), 1);
-  await page.getByText("Earlier plans", { exact: false }).first().waitFor();
+  await page.getByText("Missed", { exact: false }).first().waitFor();
   await page.keyboard.press("/");
   await page.getByRole("searchbox").fill("paper");
   await fit(1440, 900);
@@ -337,13 +337,23 @@ try {
   await click("＋ New project");
   await page.locator("[name=name]").fill("Sample book");
   await click("Save project");
-  const stage = page.getByLabel("Stage for Sample book");
-  await stage.selectOption("Quoted");
+  const stage = page.getByRole("group", {
+    name: "Choose stage for Sample book",
+  });
+  const chooseStage = async (name) =>
+    stage.getByRole("button", { name, exact: true }).click();
+  const stageButton = btn("Stage for Sample book");
+  await chooseStage("Quoted");
   page.once("dialog", (d) => d.dismiss());
-  await stage.selectOption("Working");
-  assert.equal(await stage.inputValue(), "Quoted");
-  await stage.selectOption("Deposit paid");
-  await stage.selectOption("Round one review");
+  await chooseStage("Working");
+  assert.equal(
+    await stage
+      .getByRole("button", { name: "Quoted", exact: true })
+      .getAttribute("aria-pressed"),
+    "true",
+  );
+  await chooseStage("Deposit paid");
+  await chooseStage("Round one review");
   await page.locator("[name=task]").fill("Test inks");
   await page.locator("[name=day]").fill("2027-02-15");
   await click("Add");
@@ -369,23 +379,22 @@ try {
   await fit(1280, 800);
   await click("Projects");
   await click("All");
-  assert.equal(await stage.inputValue(), "Round one review");
+  assert.match(await stageButton.innerText(), /Round one review/i);
   await shot("stage-view");
-  await page.getByLabel("Sort projects").selectOption("Board");
+  await click("Stage columns");
   await shot("stage-board");
   await page
     .getByLabel("Move Sample book")
     .dragTo(page.locator('[data-lane="Revisions"] h2'));
-  assert.equal(await stage.inputValue(), "Revisions");
-  await stage.selectOption("Invoice paid");
-  await page
-    .getByText("Archived", { exact: true })
-    .filter({ hasNot: page.locator("button") })
-    .first()
-    .waitFor();
-  await stage.selectOption("Working");
-
-  await page.getByLabel("Sort projects").selectOption("Manual");
+  assert.match(await stageButton.innerText(), /Revisions/i);
+  await stageButton.click();
+  await chooseStage("Invoice paid");
+  await click("Archived");
+  await stageButton.waitFor();
+  await click("All");
+  await stageButton.click();
+  await chooseStage("Working");
+  await click("My order");
   await page.getByText("Sample book").click();
   await page.locator(".step s").waitFor();
   assert.equal(
@@ -403,6 +412,52 @@ try {
   page.once("dialog", (d) => d.accept());
   await click("Delete project");
   await btn("＋ New project").waitFor();
+  await click("Notes");
+  await click("＋ Category");
+  await page.getByPlaceholder("Category name").fill("Inspiration");
+  await click("Add category");
+  await click("＋ New note");
+  await page.getByLabel("Note title").fill("Sketchbook");
+  await page.getByLabel("Note title").press("Enter");
+  await page.getByLabel("Bullet 1").fill("Fabric");
+  await page.getByLabel("Bullet 1").press("End");
+  await page.getByLabel("Bullet 1").press("Enter");
+  await page.getByLabel("Bullet 2").press("Tab");
+  await page.getByLabel("Bullet 2").fill("Linen");
+  await fit(360, 800);
+  await shot("notebook");
+  await wait(700);
+  assert(
+    Object.values(rows).some(
+      (x) =>
+        x.kind === "notebook" &&
+        x.lines[1]?.text === "Linen" &&
+        x.lines[1].level === 1,
+    ),
+  );
+  await page.reload();
+  await click("Expand note");
+  assert.equal(await page.getByLabel("Bullet 2").inputValue(), "Linen");
+  page.once("dialog", (d) => d.accept());
+  await click("Delete note");
+  await click("Deleted notes");
+  await click("Restore");
+  await click("Back to notes");
+  await page.getByText("Sketchbook").waitFor();
+  await page.route("**/api/weather?**", (r) =>
+    r.fulfill({
+      json: r.request().url().includes("city=")
+        ? { places: [{ label: "Seattle, WA", lat: "47.6", lon: "-122.3" }] }
+        : { temp: 55, code: 0 },
+    }),
+  );
+  await click("Menu");
+  await click("Today");
+  await click("Weather");
+  await page.locator("[name=city]").fill("Seattle");
+  await click("Search cities");
+  await click("Seattle, WA");
+  await page.getByText(/55°F/).first().waitFor();
   assert.equal(errors.length, 0);
   console.log("Planner interaction checks passed");
 } finally {
