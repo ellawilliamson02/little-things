@@ -1,3 +1,4 @@
+import Notes from "./Notes";
 import Calendar from "./Calendar";
 import Grip from "./Grip";
 import Projects from "./Projects";
@@ -224,6 +225,7 @@ function Row({
 export default function Planner({ store, logout }) {
   const [route, routeTo] = state(location.hash),
     [member, allow] = state(null);
+  const notes = route === "#/notes";
   const projects = /^#\/projects(?:\/|$)/.test(route);
   const social = /^#\/social(?:\/|$)/.test(route);
   useEffect(() => {
@@ -271,7 +273,7 @@ export default function Planner({ store, logout }) {
     const tick = () => T(dateKey()),
       i = setInterval(tick, 10000);
     const onKey = (e) => {
-      if (/^#\/(social|projects)/.test(location.hash)) return;
+      if (/^#\/(social|projects|notes)/.test(location.hash)) return;
       if (
         e.target.closest("input,textarea,select,dialog") ||
         e.ctrlKey ||
@@ -416,7 +418,7 @@ export default function Planner({ store, logout }) {
     P(null);
   }
   function navigate(k) {
-    if (social || projects) {
+    if (social || projects || notes) {
       history.pushState(null, "", location.pathname + location.search);
       routeTo("");
     }
@@ -473,14 +475,12 @@ export default function Planner({ store, logout }) {
       day,
       Someday: "",
       "This week": "week",
-      "Earlier plans": shift(today, -1),
+      Missed: shift(today, -1),
       "Other dates": shift(week, 7),
     };
     change.plan =
       date ??
-      (to && ["Earlier plans", "Other dates"].includes(k)
-        ? map[to].plan
-        : plans[k]);
+      (to && ["Missed", "Other dates"].includes(k) ? map[to].plan : plans[k]);
     change.anchor = null;
     const ordered = items.filter((x) => x.id !== t.id);
     const slots = ordered.map((x) => x.pos);
@@ -547,7 +547,7 @@ export default function Planner({ store, logout }) {
         k !== "day" &&
         !items.length &&
         ["Other dates", "Completed"].includes(k)) ||
-      (!filter && k === "Earlier plans" && day !== today && !items.length)
+      (!filter && k === "Missed" && day !== today && !items.length)
     )
       return null;
     const name =
@@ -565,7 +565,7 @@ export default function Planner({ store, logout }) {
     const done =
       k === "day" &&
       live.some((a) => a.done === day) &&
-      !group("Earlier plans").length;
+      !group("Missed").length;
     return (
       <section key={k} data-bucket={k} className="list">
         <header>
@@ -580,7 +580,7 @@ export default function Planner({ store, logout }) {
               style={{ transform: hidden ? "rotate(-90deg)" : "" }}
             />
           </button>
-          {k === "Earlier plans" && items.length ? (
+          {k === "Missed" && items.length ? (
             <button onClick={() => P({ move: items })}>Move all</button>
           ) : (
             ["day", "Someday", "This week"].includes(k) && (
@@ -617,7 +617,7 @@ export default function Planner({ store, logout }) {
   const nav = (k, icon, name) => (
     <button
       key={k}
-      className={!projects && !social && filter === k ? "active" : ""}
+      className={!notes && !projects && !social && filter === k ? "active" : ""}
       onClick={() => (k === "Search" ? lookup() : navigate(k))}
     >
       {icon}
@@ -645,6 +645,16 @@ export default function Planner({ store, logout }) {
           {nav("Someday", <Cloud />)}
           {nav("Starred", <Star />)}
           {nav("Completed", <Check />)}
+          <button
+            className={notes ? "active" : ""}
+            onClick={() => {
+              N(false);
+              location.hash = "/notes";
+            }}
+          >
+            <StickyNote />
+            Notes
+          </button>
           {member && (
             <button
               className={projects ? "active" : ""}
@@ -688,7 +698,13 @@ export default function Planner({ store, logout }) {
           </div>
         </nav>
       </aside>
-      {projects ? (
+      {notes ? (
+        <Notes
+          {...{ map, commit }}
+          sync={problem || (count ? "Saving…" : "")}
+          retry={store.sync}
+        />
+      ) : projects ? (
         member ? (
           <Projects
             key={route}
@@ -772,7 +788,7 @@ export default function Planner({ store, logout }) {
               </div>
             ) : (
               <div className="buckets">
-                {["day", "Earlier plans", ...horizons.slice(1)].map((k) =>
+                {["day", "Missed", ...horizons.slice(1)].map((k) =>
                   list(k, group(k)),
                 )}
               </div>

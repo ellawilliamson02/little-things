@@ -17,7 +17,7 @@ const stages = [
 ];
 const indexOfStage = (x) => stages.indexOf(x.stage);
 import React, { useState } from "react";
-import { Cup, Cat } from "./Art";
+import { Cup } from "./Art";
 import { Sheet } from "./Editors";
 import { id } from "./model";
 import { ArrowLeft, ArrowRight, Flower2, PenLine, Plus } from "lucide-react";
@@ -83,7 +83,8 @@ function Form({ kind, entry, save, close }) {
   const controls = fields[kind].map((k) => {
     const props = {
       name: k,
-      defaultValue: entry[k] || "",
+      defaultValue:
+        k === "illustration" && entry[k] === "Cat" ? "" : entry[k] || "",
       required:
         k === "name" || (kind !== "project" && k !== "caption" && !entry[k]),
     };
@@ -95,7 +96,7 @@ function Form({ kind, entry, save, close }) {
         ) : k === "illustration" ? (
           <select {...props}>
             <option value="">None</option>
-            <option>Cat</option>
+
             <option>Cup</option>
             <option>Flower</option>
           </select>
@@ -154,12 +155,11 @@ function Form({ kind, entry, save, close }) {
   );
 }
 function Cover({ p }) {
+  if (!p.cover && !["Cup", "Flower"].includes(p.illustration)) return null;
   return (
     <div className="swatch" style={{ background: p.color || "#f6d6cb" }}>
       {p.cover ? (
         <img src={p.cover} alt="" />
-      ) : p.illustration === "Cat" ? (
-        <Cat />
       ) : p.illustration === "Cup" ? (
         <Cup />
       ) : p.illustration === "Flower" ? (
@@ -181,6 +181,7 @@ export default function Projects({
   const [view, choose] = useState("Active"),
     [sort, setSort] = useState(map.prefs?.projectSort || "Stage"),
     [stageFilter, filterBy] = useState(""),
+    [choosing, pickStage] = useState(null),
     [form, edit] = useState(null);
   function sortBy(value) {
     setSort(value);
@@ -190,6 +191,14 @@ export default function Projects({
     p = map[key];
   const list = Object.values(map).filter((x) => x.key && !x.deleted);
   const projects = list.filter((x) => x.kind === "project");
+  const percent = (x) => {
+    const i = indexOfStage(x);
+    if (i >= 0) return Math.round(((i + 1) * 100) / stages.length);
+    const rows = all.filter((t) => t.project === x.key && !t.deleted);
+    return rows.length
+      ? Math.round((100 * rows.filter((t) => t.done).length) / rows.length)
+      : 0;
+  };
   const cards = projects
     .filter(
       (x) =>
@@ -198,7 +207,7 @@ export default function Projects({
     )
     .sort(
       (a, b) =>
-        (sort === "Stage" && indexOfStage(b) - indexOfStage(a)) ||
+        (sort === "Stage" && percent(b) - percent(a)) ||
         a.order - b.order ||
         a.key.localeCompare(b.key),
     );
@@ -254,52 +263,60 @@ export default function Projects({
             : !!x.archived,
     });
   }
+  function chips(x) {
+    return (
+      <div
+        className="pills stageOptions"
+        role="group"
+        aria-label={x ? "Choose stage for " + x.name : "Filter by stage"}
+      >
+        {["", ...stages].map((v) => (
+          <button
+            key={v}
+            aria-pressed={x ? (x.stage || "") === v : stageFilter === v}
+            onClick={() => {
+              if (!x) filterBy(v);
+              else if (changeStage(x, v)) pickStage(null);
+            }}
+          >
+            {v || (x ? "No stage" : "All stages")}
+          </button>
+        ))}
+        {!x && (
+          <button
+            aria-pressed={stageFilter === "No stage"}
+            onClick={() => filterBy("No stage")}
+          >
+            No stage
+          </button>
+        )}
+      </div>
+    );
+  }
   function stage(x) {
-    const i = indexOfStage(x);
+    const pct = percent(x);
     return (
       <div className="stage">
-        <select
-          aria-label={"Stage for " + x.name}
-          value={x.stage || ""}
-          onChange={(e) => changeStage(x, e.target.value)}
+        <div className="stageLabel">
+          <span>{x.stage || "No stage"}</span>
+          <b>{pct}%</b>
+        </div>
+        <div
+          className="heat"
+          role="progressbar"
+          aria-label="Project progress"
+          aria-valuenow={pct}
+          aria-valuemin={0}
+          aria-valuemax={100}
         >
-          <option value="">No stage</option>
-          {stages.map((v) => (
-            <option key={v} value={v}>
-              {v === "Invoice paid" ? "Invoice paid · Done" : v}
-            </option>
-          ))}
-        </select>
-        {i >= 0 && (
-          <div
-            className="heat"
-            role="progressbar"
-            aria-label="Project stage"
-            aria-valuemin={1}
-            aria-valuemax={stages.length}
-            aria-valuenow={i + 1}
-            aria-valuetext={x.stage}
-          >
-            {stages.map((v, n) => (
-              <i
-                key={v}
-                title={v}
-                style={
-                  n <= i
-                    ? {
-                        background:
-                          i < 4
-                            ? "#c47a47"
-                            : i < 11
-                              ? "var(--accent)"
-                              : "#538158",
-                      }
-                    : {}
-                }
-              />
-            ))}
-          </div>
-        )}
+          <i
+            style={{
+              width: pct + "%",
+              background:
+                pct >= 85 ? "#528060" : pct >= 50 ? "var(--accent)" : "#c47a47",
+            }}
+          />
+        </div>
       </div>
     );
   }
@@ -401,9 +418,12 @@ export default function Projects({
   );
   function card(x, i) {
     return (
-      <article key={x.key} data-card={x.key}>
+      <article
+        key={x.key}
+        data-card={x.key}
+        style={{ "--project-color": x.color || "var(--pink)" }}
+      >
         <div className="tools">
-          {x.archived && <small>Archived</small>}
           <Grip
             label={"Move " + x.name}
             selector="[data-card],[data-lane]"
@@ -422,11 +442,32 @@ export default function Projects({
         </div>
         <a draggable={false} href={"#/projects/" + x.key}>
           <Cover p={x} />
-          <h2>{x.name}</h2>
-          <p>{x.description}</p>
-          {progress(x)}
+          <div>
+            <h2>{x.name}</h2>
+            {x.description && <p>{x.description}</p>}
+            <small>
+              {[
+                x.archived && "Archived",
+                x.deadline && "Due " + x.deadline,
+                tasks(x.key).length > 0 &&
+                  tasks(x.key).filter((t) => t.done).length +
+                    " of " +
+                    tasks(x.key).length +
+                    " tasks",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </small>
+          </div>
         </a>
-        {stage(x)}
+        <button
+          className="stagePick"
+          aria-label={"Stage for " + x.name}
+          aria-expanded={choosing === x.key}
+          onClick={() => pickStage(choosing === x.key ? null : x.key)}
+        >
+          {stage(x)}
+        </button>
         <div className="tools">
           {pencil(x)}
           <button
@@ -444,6 +485,7 @@ export default function Projects({
             <ArrowRight size={16} />
           </button>
         </div>
+        {choosing === x.key && chips(x)}
       </article>
     );
   }
@@ -462,12 +504,12 @@ export default function Projects({
               <h1>Projects</h1>
               <button
                 className="primary"
-                onClick={() => edit({ kind: "project", illustration: "Cat" })}
+                onClick={() => edit({ kind: "project", illustration: "" })}
               >
                 ＋ New project
               </button>
             </div>
-            <div className="tools">
+            <div className="pills views">
               {["All", "Active", "Archived"].map((x) => (
                 <button
                   key={x}
@@ -481,34 +523,35 @@ export default function Projects({
                 </button>
               ))}
             </div>
-            <div className="tools stageTools">
-              <select
-                aria-label="Filter by stage"
-                value={stageFilter}
-                onChange={(e) => filterBy(e.target.value)}
-              >
-                <option value="">All stages</option>
-                {["No stage", ...stages].map((v) => (
-                  <option key={v}>{v}</option>
-                ))}
-              </select>
-              <select
-                aria-label="Sort projects"
-                value={sort}
-                onChange={(e) => sortBy(e.target.value)}
-              >
-                <option value="Stage">Furthest along</option>
-                <option value="Manual">My order</option>
-                <option value="Board">Stage columns</option>
-              </select>
+            <div
+              className="pills sortPills"
+              role="group"
+              aria-label="Sort projects"
+            >
+              {Object.entries({
+                Stage: "Furthest along",
+                Manual: "My order",
+                Board: "Stage columns",
+              }).map(([v, name]) => (
+                <button
+                  key={v}
+                  aria-pressed={sort === v}
+                  onClick={() => sortBy(v)}
+                >
+                  {name}
+                </button>
+              ))}
             </div>
+            {chips(null)}
             {!cards.length && (
               <div className="blank">
                 <Cup />
                 <p>
-                  {view === "Archived"
-                    ? "Nothing tucked away yet."
-                    : "What are you dreaming up?"}
+                  {stageFilter
+                    ? "No projects in this stage."
+                    : view === "Archived"
+                      ? "Nothing tucked away yet."
+                      : "What are you dreaming up?"}
                 </p>
               </div>
             )}
@@ -547,6 +590,7 @@ export default function Projects({
                   </button>
                 </div>
                 {stage(p)}
+                {chips(p)}
                 <p>{p.description}</p>
                 {progress(p)}
                 <h2>Little steps</h2>

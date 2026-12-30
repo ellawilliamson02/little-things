@@ -27,6 +27,9 @@ export function normalize(k, row, observedDay) {
       !n(tik ? 17 : 44)
     )
       return null;
+    // TKEV11 sometimes reports fractional reach on multi-post days.
+    // Keep the original number without rounding or feeding it into bigint.
+    const fractionalReach = reach != null && !Number.isInteger(reach);
     return {
       kind: "account",
       entity: "9167084",
@@ -36,13 +39,14 @@ export function normalize(k, row, observedDay) {
       comments: tik ? n(14) : null,
       shares: tik ? n(15) : null,
       views,
-      reach: tik && !reach ? null : reach,
+      reach: fractionalReach || (tik && !reach) ? null : reach,
       visits: tik ? n(9) : null,
       gained: n(tik ? 16 : 43),
       lost: n(tik ? 17 : 44),
       social: {
         connector: k,
         fields: fields[k],
+        ...(fractionalReach ? { reportedReach: reach } : {}),
         otherViews: tik ? n(2) : null,
         netRaw: tik ? n(8) : null,
         accountLikes: tik ? n(13) : null,

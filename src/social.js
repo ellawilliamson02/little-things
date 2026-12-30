@@ -75,7 +75,7 @@ export function account(rows) {
     losses: total(rows, "lost"),
     views: total(rows, "views"),
     visits: total(rows, "visits"),
-    reach: median(rows.map((x) => x.reach)),
+    reach: median(rows.map((x) => x.reach ?? x.social?.reportedReach)),
   };
 }
 export const signed = (x) => (x > 0 ? "+" + number(x) : number(x));

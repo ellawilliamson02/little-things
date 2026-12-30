@@ -91,7 +91,7 @@ export function finish(t, today, map) {
 export function section(t, day, today, mon) {
   if (t.done) return "Completed";
   if (t.plan === day) return "day";
-  if (day === today && t.plan && t.plan < today) return "Earlier plans";
+  if (day === today && t.plan && t.plan < today) return "Missed";
   if (
     !t.explicitPlan &&
     (t.due === day || (day === today && t.due && t.due < today))

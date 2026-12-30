@@ -111,3 +111,18 @@ assert.equal(sync.length, 1);
 console.log(
   "Preference replay, creation-only refill and complete/partial Metricool imports passed",
 );
+import { normalize } from "../scripts/metricool.mjs";
+import { account } from "../src/social.js";
+const fractional = normalize("TKEV", {
+  evdate: "20261102",
+  TKEV11: "1545.5",
+  TKEV02: "3577",
+  TKEV01: "2",
+});
+assert.equal(fractional.reach, null);
+assert.equal(fractional.social.reportedReach, 1545.5);
+assert.equal(account([fractional]).reach, 1545.5);
+assert.equal(
+  normalize("TKEV", { evdate: "20261202", TKEV11: "101.0" }).reach,
+  101,
+);
